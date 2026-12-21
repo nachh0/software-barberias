@@ -45,6 +45,7 @@ app.get('/api/estado', async (req, res) => {
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/barberos', barberosRoutes);
 app.use('/api/servicios', serviciosRoutes);
-app.listen(PORT, () => {
-    console.log(`Servidor activo en http://localhost:${PORT}`);
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor activo en el puerto ${PORT}`);
 });
