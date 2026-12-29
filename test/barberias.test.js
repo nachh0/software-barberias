@@ -211,6 +211,8 @@ test('reservas, agenda y accesos no cruzan barberías', async () => {
         pedir('GET', `/api/turnos?fecha=${LUNES}`, { cookie });
     const [turno] = (await agenda(a.cookie)).datos;
     assert.equal((await agenda(a.cookie)).datos.length, 1);
+    assert.ok(new URL(turno.recordatorio).searchParams.get('text')
+        .endsWith(`${base}/reservas/${a.slug}#cancelar`));
     const confirmar = (cookie) => pedir('PATCH', `/api/turnos/${turno.id}/estado`,
         { cookie, datos: { estado: 'confirmado' } });
     assert.equal((await confirmar(b.cookie)).estado, 409);
