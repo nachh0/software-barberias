@@ -60,7 +60,8 @@ test('reserva sin cuenta', async (t) => {
     const libres = async (servicio_id, fecha = LUNES) => (await llamar(
         turnos.obtenerDisponibles, { query: { barbero_id: 1, servicio_id, fecha } }
     ));
-    const reservar = (cambios) => llamar(turnos.crearTurno, {
+    const reservar = (cambios, publico = true) => llamar(turnos.crearTurno, {
+        publico,
         body: {
             nombre: 'Juan', telefono: '11 5555-0000', barbero_id: 1,
             servicio_id: 1, fecha: LUNES, horario: '10:00', ...cambios
@@ -102,6 +103,19 @@ test('reserva sin cuenta', async (t) => {
         ['09:00 Juan pendiente', '10:00 Juan pendiente']);
     assert.deepEqual(await listar({ fecha: '2030-01-08' }), []);
 
+    // El rango incluye sus dos extremos
+    assert.equal((await listar({ desde: LUNES, hasta: LUNES })).length, 2);
+    assert.equal(
+        (await listar({ desde: '2030-01-01', hasta: LUNES })).length, 2);
+    assert.deepEqual(
+        await listar({ desde: '2030-01-08', hasta: '2030-01-14' }), []);
+    for (const query of [
+        { desde: LUNES }, { hasta: LUNES }, { desde: LUNES, hasta: 'x' }
+    ]) {
+        assert.equal((await llamar(
+            turnos.listarTurnos, { query, session: DUENO })).codigo, 400);
+    }
+
     // Cada barbero ve solo lo suyo y pierde el acceso al desactivarse
     const barbero = (barbero_id) => ({
         usuario: { rol: 'barbero', barbero_id, barberia_id: 1 }
@@ -109,6 +123,8 @@ test('reserva sin cuenta', async (t) => {
     assert.equal((await listar({ fecha: LUNES }, barbero(1))).length, 2);
     assert.deepEqual(await listar({ fecha: LUNES }, barbero(2)), []);
     assert.deepEqual(await listar({}, barbero(2)), []);
+    assert.deepEqual(
+        await listar({ desde: LUNES, hasta: LUNES }, barbero(2)), []);
 
     const entra = async () => {
         let paso = false;
@@ -148,10 +164,47 @@ test('reserva sin cuenta', async (t) => {
     assert.equal(await cambiar('1', 'confirmado'), 200);
     assert.deepEqual(await listar({}), ['09:00 Juan pendiente']);
     assert.equal(await cambiar('1', 'cancelado'), 200);
+    assert.deepEqual(await listar({ desde: LUNES, hasta: LUNES }),
+        ['09:00 Juan pendiente']);
     assert.equal(await cambiar('1', 'confirmado'), 409);
     assert.equal(await cambiar('1', 'pendiente'), 400);
     assert.equal(await cambiar('x', 'confirmado'), 400);
 
+    // El dueño carga turnos confirmados, sin celular y sin el límite de 3
+    await db.query("UPDATE turnos SET estado = 'cancelado'");
+    const cargar = async (cambios) =>
+        (await reservar({ nombre: 'Leo', ...cambios }, false)).codigo;
+    assert.equal(await cargar({ telefono: '123' }), 400);
+    assert.equal((await reservar({ telefono: '' })).codigo, 400);
+    assert.equal(await cargar({ telefono: '' }), 201);
+    assert.equal(await cargar({ telefono: '' }), 409);
+    assert.equal(await cargar({ telefono: '', horario: '09:00' }), 201);
+    assert.deepEqual((await db.query(
+        "SELECT telefono FROM clientes WHERE nombre = 'Leo'")).rows,
+        [{ telefono: null }]);
+    assert.equal(await cargar({ horario: '09:30' }), 201);
+    assert.equal(await cargar({ horario: '10:30' }), 201);
+    assert.equal(await cargar({ horario: '11:00' }), 201);
+    assert.deepEqual(await listar({}), []);
+
+    // La media hora en curso es solo para el dueño
+    await db.query(`INSERT INTO horarios_barberos
+        (barbero_id, dia_semana, hora_inicio, hora_fin)
+        SELECT 1, d, '00:00', '23:59' FROM generate_series(0, 6) d
+        WHERE d <> 1`);
+    await db.query("UPDATE horarios_barberos SET hora_inicio = '00:00', hora_fin = '23:59' WHERE dia_semana = 1");
+    const { rows: [ahora] } = await db.query(`
+        SELECT to_char(n, 'YYYY-MM-DD') AS fecha,
+               to_char(date_bin('30 minutes', n, '2000-01-01'), 'HH24:MI') AS hora
+        FROM (SELECT NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires' AS n) x`);
+    const enCurso = async (publico) => (await llamar(turnos.obtenerDisponibles, {
+        publico, query: { barbero_id: 1, servicio_id: 1, fecha: ahora.fecha }
+    })).datos.includes(ahora.hora);
+    assert.equal(await enCurso(true), false);
+    // A las 23:30 ya no entra un servicio de media hora
+    if (ahora.hora !== '23:30') assert.equal(await enCurso(false), true);
+
+    await db.query("UPDATE horarios_barberos SET hora_inicio = '09:00', hora_fin = '12:00' WHERE dia_semana = 1");
     await db.query("UPDATE turnos SET estado = 'cancelado'");
     assert.equal((await libres(1)).datos.length, 5);
 });

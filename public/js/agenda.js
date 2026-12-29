@@ -1,5 +1,6 @@
 const mensaje = document.getElementById('mensaje');
 const fecha = document.getElementById('fecha');
+const semana = document.getElementById('semana');
 const soloLectura = 'soloLectura' in document.body.dataset;
 const mostrado = {};
 
@@ -30,6 +31,28 @@ function enlaceWhatsapp(turno) {
     return enlace;
 }
 
+// Los próximos 7 días, sin contar hoy
+function proximosDias() {
+    return [1, 2, 3, 4, 5, 6, 7].map((dias) => {
+        const dia = new Date();
+        dia.setDate(dia.getDate() + dias);
+        return fechaLocal(dia);
+    });
+}
+
+function fechaLocal(dia) {
+    return [
+        dia.getFullYear(),
+        String(dia.getMonth() + 1).padStart(2, '0'),
+        String(dia.getDate()).padStart(2, '0')
+    ].join('-');
+}
+
+// El mediodía evita que la zona horaria corra el día
+function nombreDia(dia, formato) {
+    return new Date(`${dia}T12:00`).toLocaleDateString('es-AR', formato);
+}
+
 function mostrar(idTabla, turnos, vacio, conFecha) {
     // Sin cambios no se redibuja: así no se pierde el foco al actualizar
     const contenido = JSON.stringify(turnos);
@@ -46,12 +69,43 @@ function mostrar(idTabla, turnos, vacio, conFecha) {
         return;
     }
 
+    agregarTurnos(tabla, turnos, conFecha);
+}
+
+// Un grupo por día, también los que no tienen turnos
+function mostrarSemana(dias, turnos) {
+    const contenido = JSON.stringify([dias, turnos]);
+    if (mostrado.semana === contenido) return;
+    mostrado.semana = contenido;
+
+    for (const grupo of [...semana.tBodies]) grupo.remove();
+
+    for (const dia of dias) {
+        const delDia = turnos.filter((turno) => turno.fecha === dia);
+        const cantidad = delDia.length === 0 ? 'sin turnos'
+            : delDia.length === 1 ? '1 turno' : `${delDia.length} turnos`;
+        const nombre = nombreDia(
+            dia, { weekday: 'long', day: 'numeric', month: 'long' }
+        );
+
+        const grupo = semana.createTBody();
+        const titulo = document.createElement('th');
+        titulo.colSpan = 6;
+        titulo.scope = 'rowgroup';
+        titulo.textContent = `${nombre}: ${cantidad}`;
+        grupo.insertRow().append(titulo);
+
+        agregarTurnos(grupo, delDia, false);
+    }
+}
+
+function agregarTurnos(tabla, turnos, conFecha) {
+    const hoy = fechaLocal(new Date());
+
     for (const turno of turnos) {
         const fila = tabla.insertRow();
-
-        // El mediodía evita que la zona horaria corra el día
-        const dia = new Date(`${turno.fecha}T12:00`).toLocaleDateString(
-            'es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' }
+        const dia = nombreDia(
+            turno.fecha, { weekday: 'short', day: 'numeric', month: 'numeric' }
         );
         fila.insertCell().textContent =
             conFecha ? `${dia}, ${turno.hora}` : turno.hora;
@@ -79,6 +133,9 @@ function mostrar(idTabla, turnos, vacio, conFecha) {
         }
 
         for (const [texto, estado] of ACCIONES[turno.estado] || []) {
+            // Un turno de otro día todavía no se atendió
+            if (estado === 'completado' && turno.fecha > hoy) continue;
+
             const boton = document.createElement('button');
             boton.textContent = texto;
             boton.setAttribute(
@@ -93,11 +150,15 @@ function mostrar(idTabla, turnos, vacio, conFecha) {
 
 async function cargar() {
     const dia = fecha.value;
+    const dias = proximosDias();
 
     try {
-        const [pendientes, delDia] = await Promise.all([
+        const [pendientes, delDia, proximos] = await Promise.all([
             consultar('/api/turnos'),
-            dia ? consultar(`/api/turnos?fecha=${dia}`) : []
+            dia ? consultar(`/api/turnos?fecha=${dia}`) : [],
+            semana ? consultar(
+                `/api/turnos?desde=${dias[0]}&hasta=${dias.at(-1)}`
+            ) : []
         ]);
 
         // Si cambió el día mientras cargaba, manda la carga más nueva
@@ -105,6 +166,7 @@ async function cargar() {
 
         mostrar('pendientes', pendientes, 'No hay turnos por confirmar.', true);
         mostrar('dia', delDia, 'No hay turnos para este día.', false);
+        if (semana) mostrarSemana(dias, proximos);
     } catch (error) {
         mensaje.textContent = error.message;
     }
@@ -153,12 +215,7 @@ async function cambiarEstado(turno, estado, boton) {
     boton.disabled = false;
 }
 
-const hoy = new Date();
-fecha.value = [
-    hoy.getFullYear(),
-    String(hoy.getMonth() + 1).padStart(2, '0'),
-    String(hoy.getDate()).padStart(2, '0')
-].join('-');
+fecha.value = fechaLocal(new Date());
 
 fecha.addEventListener('change', () => {
     mensaje.textContent = '';

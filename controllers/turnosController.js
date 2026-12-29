@@ -19,6 +19,7 @@ const SQL_DISPONIBLES = `
     WHERE b.id = $1 AND s.id = $2 AND b.activo
       AND b.barberia_id = $4
       AND inicio > NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
+          - make_interval(mins => $5)
       AND NOT EXISTS (
           SELECT 1 FROM turnos t
           JOIN servicios st ON st.id = t.servicio_id
@@ -37,11 +38,13 @@ const SQL_DISPONIBLES = `
 `;
 
 async function buscarDisponibles(
-    db, barberiaId, barberoId, servicioId, fecha
+    db, req, barberoId, servicioId, fecha
 ) {
-    const { rows } = await db.query(
-        SQL_DISPONIBLES, [barberoId, servicioId, fecha, barberiaId]
-    );
+    // El dueño también puede usar la media hora en curso, para quien
+    // llega al local sin turno
+    const { rows } = await db.query(SQL_DISPONIBLES, [
+        barberoId, servicioId, fecha, req.barberia.id, req.publico ? 0 : 30
+    ]);
 
     return rows.map((fila) => fila.hora);
 }
@@ -87,7 +90,7 @@ exports.obtenerDisponibles = async (req, res) => {
         }
 
         res.json(await buscarDisponibles(
-            pool, req.barberia.id, barberoId, servicioId, fecha
+            pool, req, barberoId, servicioId, fecha
         ));
     } catch (error) {
         console.error('Error al buscar horarios:', error.message);
@@ -97,7 +100,9 @@ exports.obtenerDisponibles = async (req, res) => {
     }
 };
 
-// Reservar un turno sin cuenta: alcanza con nombre y celular
+// Reservar un turno. El cliente lo hace sin cuenta, con nombre y celular, y
+// queda por confirmar. El que carga el dueño ya queda confirmado, puede no
+// tener celular y no cuenta para el límite por número.
 exports.crearTurno = async (req, res) => {
     const {
         nombre, telefono, barbero_id, servicio_id, fecha, horario
@@ -112,7 +117,10 @@ exports.crearTurno = async (req, res) => {
         return res.status(400).json({ error: 'Ingresá tu nombre' });
     }
 
-    if (celular.length < 8 || celular.length > 15) {
+    const sinCelular = !req.publico &&
+        (telefono === undefined || telefono === '');
+
+    if (!sinCelular && (celular.length < 8 || celular.length > 15)) {
         return res.status(400).json({
             error: 'Ingresá un número de celular válido'
         });
@@ -144,7 +152,7 @@ exports.crearTurno = async (req, res) => {
         );
 
         const libres = await buscarDisponibles(
-            db, barberiaId, barbero_id, servicio_id, fecha
+            db, req, barbero_id, servicio_id, fecha
         );
 
         if (!libres.includes(horario)) {
@@ -167,7 +175,7 @@ exports.crearTurno = async (req, res) => {
             [celular, barberiaId]
         );
 
-        if (activos >= 3) {
+        if (req.publico && activos >= 3) {
             await db.query('ROLLBACK');
             return res.status(409).json({
                 error: 'Ese celular ya tiene 3 turnos reservados. ' +
@@ -178,7 +186,7 @@ exports.crearTurno = async (req, res) => {
         // Mismo celular y nombre: es el mismo cliente
         const existente = await db.query(
             `SELECT id FROM clientes
-             WHERE regexp_replace(telefono, '\\D', '', 'g') = $1
+             WHERE COALESCE(regexp_replace(telefono, '\\D', '', 'g'), '') = $1
                AND barberia_id = $3
                AND LOWER(TRIM(nombre || ' ' || apellido)) = LOWER($2)
              ORDER BY id LIMIT 1`,
@@ -193,16 +201,20 @@ exports.crearTurno = async (req, res) => {
                 `INSERT INTO clientes (nombre, apellido, telefono, barberia_id)
                  VALUES ($1, $2, $3, $4)
                  RETURNING id`,
-                [primero, resto.join(' '), celular, barberiaId]
+                [primero, resto.join(' '), celular || null, barberiaId]
             );
             clienteId = nuevo.rows[0].id;
         }
 
         await db.query(
             `INSERT INTO turnos
-                 (cliente_id, barbero_id, servicio_id, fecha_hora, barberia_id)
-             VALUES ($1, $2, $3, $4::date + $5::time, $6)`,
-            [clienteId, barbero_id, servicio_id, fecha, horario, barberiaId]
+                 (cliente_id, barbero_id, servicio_id, fecha_hora, barberia_id,
+                  estado)
+             VALUES ($1, $2, $3, $4::date + $5::time, $6, $7)`,
+            [
+                clienteId, barbero_id, servicio_id, fecha, horario, barberiaId,
+                req.publico ? 'pendiente' : 'confirmado'
+            ]
         );
 
         await db.query('COMMIT');
@@ -304,13 +316,19 @@ exports.cancelarTurnoCliente = async (req, res) => {
     }
 };
 
-// Turnos de un día o, sin fecha, los próximos por confirmar.
+// Turnos de un día, los activos entre dos fechas (`desde` y `hasta`) o,
+// sin fechas, los próximos por confirmar.
 // El dueño ve todos; cada barbero, solo los suyos.
 exports.listarTurnos = async (req, res) => {
-    const { fecha } = req.query;
+    const { fecha, desde, hasta } = req.query;
     const { rol, barbero_id } = req.session.usuario;
 
-    if (fecha !== undefined && !fechaValida(fecha)) {
+    const conRango = desde !== undefined || hasta !== undefined;
+
+    if (
+        (fecha !== undefined && !fechaValida(fecha)) ||
+        (conRango && !(fechaValida(desde) && fechaValida(hasta)))
+    ) {
         return res.status(400).json({ error: 'La fecha no es válida' });
     }
 
@@ -330,14 +348,19 @@ exports.listarTurnos = async (req, res) => {
              WHERE t.barberia_id = $3
                AND ($2::int IS NULL OR t.barbero_id = $2)
                AND (t.fecha_hora::date = $1::date
-                OR ($1::date IS NULL AND t.estado = 'pendiente'
+                OR (t.fecha_hora::date BETWEEN $4::date AND $5::date
+                    AND t.estado <> 'cancelado')
+                OR ($1::date IS NULL AND $4::date IS NULL
+                    AND t.estado = 'pendiente'
                     AND t.fecha_hora::date >= (NOW() AT TIME ZONE
                         'America/Argentina/Buenos_Aires')::date))
              ORDER BY t.fecha_hora, barbero`,
             [
                 fecha ?? null,
                 rol === 'dueno' ? null : barbero_id,
-                req.barberia.id
+                req.barberia.id,
+                desde ?? null,
+                hasta ?? null
             ]
         );
 

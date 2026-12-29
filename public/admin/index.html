@@ -6,6 +6,7 @@
     <title>Barbería | Turnos</title>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/agenda.js" defer></script>
+    <script src="/js/nuevo-turno.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
@@ -28,6 +29,34 @@
 
     <main>
         <p id="mensaje" role="status"></p>
+
+        <details class="panel" id="nuevo">
+            <summary>Nuevo turno</summary>
+            <p>Para quien llama o llega al local. Queda confirmado.</p>
+            <form id="form-nuevo">
+                <label for="nuevo-nombre">Nombre y apellido</label>
+                <input type="text" id="nuevo-nombre" maxlength="80"
+                       autocomplete="off" required>
+
+                <label for="nuevo-telefono">Celular (opcional)</label>
+                <input type="tel" id="nuevo-telefono" autocomplete="off">
+
+                <label for="nuevo-barbero">Barbero</label>
+                <select id="nuevo-barbero" required></select>
+
+                <label for="nuevo-servicio">Servicio</label>
+                <select id="nuevo-servicio" required disabled></select>
+
+                <label for="nuevo-fecha">Día</label>
+                <input type="date" id="nuevo-fecha" required>
+
+                <label for="nuevo-horario">Horario disponible</label>
+                <select id="nuevo-horario" required disabled></select>
+
+                <button type="submit">Guardar turno</button>
+            </form>
+            <p id="mensaje-nuevo" role="status"></p>
+        </details>
 
         <section class="panel">
             <h2 id="titulo-pendientes">Por confirmar</h2>
@@ -62,6 +91,22 @@
                     </tr>
                 </thead>
                 <tbody id="dia"></tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <h2 id="titulo-semana">Próximos 7 días</h2>
+            <table class="agenda" id="semana" aria-labelledby="titulo-semana">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Barbero</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
             </table>
         </section>
     </main>
