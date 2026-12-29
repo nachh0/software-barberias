@@ -15,7 +15,8 @@ function datosValidos({ nombre, precio, duracion }) {
 exports.obtenerServicios = async (req, res) => {
     try {
         const resultado = await pool.query(
-            'SELECT * FROM servicios WHERE barberia_id = $1 ORDER BY nombre',
+            `SELECT * FROM servicios WHERE barberia_id = $1
+             ORDER BY nombre`,
             [req.barberia.id]
         );
 
@@ -100,7 +101,8 @@ exports.eliminarServicio = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            'DELETE FROM servicios WHERE id = $1 AND barberia_id = $2 RETURNING id',
+            `DELETE FROM servicios
+             WHERE id = $1 AND barberia_id = $2 RETURNING id`,
             [id, req.barberia.id]
         );
 

@@ -45,7 +45,8 @@ form {
     gap: 10px;
 }
 
-input {
+input,
+select {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 6px;
@@ -67,7 +68,7 @@ button:hover {
 
 #guardar {
     margin-top: 10px;
-    background: #a17b3f;
+    background: #7a5a24;
 }
 
 #cancelar[hidden] {
@@ -107,62 +108,121 @@ th {
     min-height: 20px;
 }
 
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    margin-top: 16px;
+}
+
+nav a {
+    color: #fff;
+    padding: 10px 0;
+}
+
+nav a[aria-current] {
+    color: #c5a46d;
+    font-weight: bold;
+}
+
+nav button {
+    margin-left: auto;
+    border: 1px solid #c5a46d;
+}
+
+:focus-visible {
+    outline: 3px solid #a17b3f;
+    outline-offset: 2px;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.agenda {
+    margin-top: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.agenda a {
+    color: #7a5a24;
+}
+
+.agenda button {
+    margin: 2px 6px 2px 0;
+}
+
+.whatsapp {
+    display: inline-block;
+    padding: 10px 0;
+    margin-right: 12px;
+    color: #7a5a24;
+}
+
+/* En el celular cada turno se apila para que las acciones queden a la vista */
+@media (max-width: 700px) {
+    .agenda thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .agenda tr,
+    .agenda td {
+        display: block;
+    }
+
+    .agenda tr {
+        padding: 12px 0;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .agenda td {
+        padding: 3px 0;
+        border: none;
+    }
+
+    .agenda td:first-child:not([colspan]) {
+        font-weight: bold;
+    }
+
+    .agenda button {
+        min-height: 44px;
+    }
+}
+
 [hidden] {
     display: none !important;
 }
 
-header:has(.titulo) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-}
-
-.titulo {
-    flex: 1 1 200px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-header button {
-    border: 1px solid #c5a46d;
-}
-
 .logo {
+    float: left;
     width: 64px;
     height: 64px;
+    margin-right: 16px;
     object-fit: contain;
     border-radius: 8px;
     background: white;
 }
 
-.angosto {
-    max-width: 460px;
+header h1 {
+    overflow-wrap: anywhere;
 }
 
-.boton {
-    display: inline-block;
-    background: #181818;
-    color: white;
-    padding: 12px 18px;
-    border-radius: 6px;
-    text-decoration: none;
+header nav {
+    clear: both;
 }
 
-form button[type="submit"] {
+.panel form button[type="submit"] {
     margin-top: 10px;
-    padding: 12px 16px;
-    background: #8a672f;
+    background: #7a5a24;
 }
 
-.enlace {
-    background: none;
-    color: #7a5a26;
-    padding: 8px 0;
-    text-decoration: underline;
-}
-
-.enlace:hover {
-    background: none;
-    color: #222;
+.link-reservas {
+    color: #7a5a24;
+    overflow-wrap: anywhere;
 }

@@ -12,6 +12,11 @@ async function cargarClientes() {
     try {
         const respuesta = await fetch('/api/clientes');
 
+        if (respuesta.status === 401) {
+            location.href = '/login.html';
+            return;
+        }
+
         if (!respuesta.ok) {
             throw new Error('No se pudieron cargar los clientes');
         }
@@ -160,3 +165,6 @@ function limpiarFormulario() {
 }
 
 cancelar.addEventListener('click', limpiarFormulario);
+
+// Cargar clientes al abrir la página
+cargarClientes();

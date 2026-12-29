@@ -1,0 +1,47 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { enlaceConfirmacion } = require('../utils/whatsapp');
+const limite = require('../middleware/limite');
+
+const turno = {
+    fecha: '2026-12-30', hora: '11:00', cliente: 'Juan Pérez',
+    servicio: 'Corte & barba', barbero: 'Ana López'
+};
+
+test('enlace de WhatsApp', () => {
+    const numero = (telefono) =>
+        enlaceConfirmacion({ ...turno, telefono })?.match(/\d+/)[0];
+
+    for (const escrito of [
+        '1155550000', '11 5555-0000', '011 5555-0000', '011 15 5555-0000',
+        '+54 9 11 5555-0000', '+54 11 5555-0000', '0054 9 11 5555 0000'
+    ]) {
+        assert.equal(numero(escrito), '5491155550000', escrito);
+    }
+    assert.equal(numero('0351 15 555-0000'), '5493515550000');
+    assert.equal(numero('02966 15 55-0000'), '5492966550000');
+    assert.equal(numero('55550000'), undefined);
+    assert.equal(numero(null), undefined);
+
+    const url = new URL(enlaceConfirmacion({ ...turno, telefono: '1155550000' }));
+    assert.equal(url.searchParams.get('text'),
+        'Hola Juan, tu turno está confirmado: Corte & barba con Ana López, ' +
+        'miércoles, 30 de diciembre a las 11:00. ¡Te esperamos!');
+});
+
+test('límite por clave y por ventana', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const middleware = limite(2, 1, 'basta');
+    const pedir = (ip) => {
+        let codigo = 200;
+        middleware({ ip }, {
+            status(c) { codigo = c; return this; }, json() {}
+        }, () => {});
+        return codigo;
+    };
+
+    assert.deepEqual([pedir('a'), pedir('a'), pedir('a'), pedir('b')],
+        [200, 200, 429, 200]);
+    t.mock.timers.tick(60 * 1000);
+    assert.equal(pedir('a'), 200);
+});

@@ -3,20 +3,70 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Software de Barbería</title>
+    <title>Barbería | Clientes</title>
     <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/panel.js" defer></script>
+    <script src="/js/salir.js" defer></script>
 </head>
 <body>
     <header>
-        <h1>Software de Barbería</h1>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/" aria-current="page">Clientes</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
     </header>
 
     <main>
         <section class="panel">
-            <h2>¿Tenés una barbería?</h2>
-            <p>Administrá tu negocio desde el panel.</p>
-            <a class="boton" href="/admin/ingresar.html">Ingresar como dueño</a>
+            <h2 id="titulo-formulario">Registrar cliente</h2>
+
+            <form id="form-cliente">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" required maxlength="80">
+
+                <label for="apellido">Apellido</label>
+                <input id="apellido" required maxlength="80">
+
+                <label for="telefono">Teléfono</label>
+                <input id="telefono" type="tel" maxlength="30">
+
+                <button type="submit" id="guardar">
+                    Guardar cliente
+                </button>
+
+                <button type="button" id="cancelar" hidden>
+                    Cancelar edición
+                </button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Listado de clientes</h2>
+
+            <div class="tabla-contenedor">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Apellido</th>
+                            <th>Teléfono</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-clientes"></tbody>
+                </table>
+            </div>
         </section>
     </main>
 </body>
-</html>
+</html>

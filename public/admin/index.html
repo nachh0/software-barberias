@@ -3,100 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de la barbería</title>
+    <title>Barbería | Turnos</title>
     <link rel="stylesheet" href="/css/style.css">
-    <script src="/js/main.js" defer></script>
+    <script src="/js/agenda.js" defer></script>
     <script src="/js/panel.js" defer></script>
+    <script src="/js/salir.js" defer></script>
 </head>
 <body>
     <header>
         <img id="logo" class="logo" alt="" hidden>
-        <div class="titulo">
-            <h1 id="nombre-barberia">Panel de gestión</h1>
-            <p id="vencimiento"></p>
-        </div>
-        <button type="button" id="salir">Cerrar sesión</button>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/" aria-current="page">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
     </header>
 
     <main>
-        <p id="error-panel" role="alert"></p>
+        <p id="mensaje" role="status"></p>
 
-        <section class="panel" id="seccion-clave" hidden>
-            <h2 id="titulo-clave">Renovar clave mensual</h2>
-            <p id="texto-clave"></p>
-
-            <form id="form-clave">
-                <label for="clave">Clave de activación</label>
-                <input id="clave" required maxlength="40" autocomplete="off"
-                       placeholder="XXXX-XXXX-XXXX-XXXX">
-                <button type="submit">Activar</button>
-            </form>
-
-            <p id="mensaje-clave" role="status"></p>
-        </section>
-
-        <div id="gestion" hidden>
         <section class="panel">
-            <h2>Mi barbería</h2>
-
-            <form id="form-barberia">
-                <label for="nombre-nuevo">Nombre</label>
-                <input id="nombre-nuevo" required maxlength="100">
-
-                <label for="logo-nuevo">Logo (PNG, JPG o WebP, hasta 1 MB)</label>
-                <input id="logo-nuevo" type="file"
-                       accept="image/png,image/jpeg,image/webp">
-
-                <button type="submit">Guardar barbería</button>
-            </form>
-
-            <p id="mensaje-barberia" role="status"></p>
+            <h2 id="titulo-pendientes">Por confirmar</h2>
+            <table class="agenda" aria-labelledby="titulo-pendientes">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Barbero</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="pendientes"></tbody>
+            </table>
         </section>
 
         <section class="panel">
-            <h2 id="titulo-formulario">Registrar cliente</h2>
-
-            <form id="form-cliente">
-                <label for="nombre">Nombre</label>
-                <input id="nombre" required maxlength="80">
-
-                <label for="apellido">Apellido</label>
-                <input id="apellido" required maxlength="80">
-
-                <label for="telefono">Teléfono</label>
-                <input id="telefono" type="tel" maxlength="30">
-
-                <button type="submit" id="guardar">
-                    Guardar cliente
-                </button>
-
-                <button type="button" id="cancelar" hidden>
-                    Cancelar edición
-                </button>
-            </form>
-
-            <p id="mensaje" role="status"></p>
+            <h2 id="titulo-dia">Agenda del día</h2>
+            <label for="fecha">Día</label>
+            <input type="date" id="fecha" required>
+            <table class="agenda" aria-labelledby="titulo-dia">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Barbero</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="dia"></tbody>
+            </table>
         </section>
-
-        <section class="panel">
-            <h2>Listado de clientes</h2>
-
-            <div class="tabla-contenedor">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Nombre</th>
-                            <th>Apellido</th>
-                            <th>Teléfono</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="lista-clientes"></tbody>
-                </table>
-            </div>
-        </section>
-        </div>
     </main>
 </body>
 </html>

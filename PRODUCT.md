@@ -1,0 +1,73 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- **Dueño de la barbería.** Administra el negocio: clientes, servicios, precios, barberos y horarios de atención. También atiende como barbero, así que necesita la gestión y su propia agenda.
+- **Barbero.** Inicia sesión para ver sus turnos.
+- **Cliente final.** Es el público más numeroso. Llega sin conocer el sistema y reserva un turno sin crear una cuenta: elige barbero, servicio, día y horario, y deja nombre y teléfono.
+
+## Product Purpose
+
+Software de gestión para barberías. Su propósito principal es que el dueño controle clientes, servicios, precios, barberos y horarios en un solo lugar. La reserva pública de turnos alimenta esa gestión.
+
+Tiene éxito cuando el dueño maneja el negocio desde el sistema y los clientes completan su reserva sin ayuda.
+
+## Positioning
+
+Se ofrece a varias barberías, no a un único negocio. Qué lo diferencia de otros sistemas de turnos: sin decidir.
+
+## Operating Context
+
+- Tres áreas: reserva pública (`/reservas/<barbería>`), barbero (`/barbero`) y administración (`/admin`), más un inicio de sesión (`/login.html`).
+- La reserva sigue esta dependencia: barbero, servicio y día determinan los horarios disponibles.
+- El horario de atención es semanal y admite varios intervalos por día, por ejemplo mañana y tarde.
+
+## Capabilities and Constraints
+
+Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript sin framework. Preparado para desplegar en Render.
+
+Estado al 2026-12-29:
+
+- **Con código:** gestión de clientes con pantalla; API de barberos, servicios y horarios; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos.
+- **Varias barberías:** cada una con sus datos separados, nombre, logo y link de reservas. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
+- **Sin construir:** pantallas para editar barberos, servicios y horarios.
+
+Reglas del producto:
+
+- Estados de un turno: pendiente, confirmado, completado, cancelado.
+- Un servicio tiene nombre, precio y duración en minutos.
+- Los barberos se desactivan, no se borran, para conservar su historial.
+- No se puede eliminar un cliente ni un servicio con turnos asociados.
+- Los intervalos de atención de un mismo día no pueden superponerse.
+- Al vencer la clave mensual se bloquean el panel, la agenda de los barberos y las reservas. Los datos se conservan.
+
+Terminología de la interfaz: turno (no «cita»), barbero, servicio, cliente, dueño, horario de atención.
+
+Decisiones abiertas:
+
+- Si hace falta la base central. Hoy todas las barberías comparten una base y solo existe la conexión.
+- Cómo se representa al dueño que también atiende. Hoy los permisos de dueño y barbero son excluyentes.
+- Cómo cambia un turno el cliente. Para cancelar se decidió: un botón en la web donde pone su celular; falta construirlo.
+
+## Brand Commitments
+
+- Sin nombre, logo ni identidad definidos. «Software de Barbería» es un texto provisional.
+- La interfaz actual está en español rioplatense con voseo («Elegí tu barbero», «Seleccioná un horario»).
+
+## Evidence on Hand
+
+No hay logo, fotos, testimonios, clientes de referencia, precios ni métricas de uso. No inventarlos: usar marcadores visibles hasta tener material real.
+
+## Product Principles
+
+1. El control del dueño es la prioridad: cada dato del negocio se gestiona en un solo lugar.
+2. Reservar no exige cuenta ni conocimientos previos.
+3. Cada rol ve lo que necesita; quien cumple dos roles no debería cambiar de cuenta.
+4. El historial se conserva: desactivar o cancelar antes que borrar.
+5. Nada en el producto supone una única barbería.

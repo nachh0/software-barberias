@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Mi barbería</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/panel.js" defer></script>
+    <script src="/js/barberia.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body>
+    <header>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/barberia.html" aria-current="page">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="panel" id="seccion-clave">
+            <h2>Clave mensual</h2>
+            <p id="vencimiento"></p>
+
+            <form id="form-clave">
+                <label for="clave">Clave nueva</label>
+                <input id="clave" required maxlength="40" autocomplete="off"
+                       placeholder="XXXX-XXXX-XXXX-XXXX">
+
+                <button type="submit">Activar un mes</button>
+            </form>
+
+            <p id="mensaje-clave" role="status"></p>
+        </section>
+
+        <section class="panel" id="seccion-datos" hidden>
+            <h2>Nombre y logo</h2>
+
+            <form id="form-barberia">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" required maxlength="100">
+
+                <label for="logo-nuevo">Logo (PNG, JPG o WebP, hasta 1 MB)</label>
+                <input id="logo-nuevo" type="file"
+                       accept="image/png,image/jpeg,image/webp">
+
+                <button type="submit">Guardar</button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+
+            <h2>Link para que reserven tus clientes</h2>
+            <p><a id="link-reservas" class="link-reservas"></a></p>
+        </section>
+    </main>
+</body>
+</html>

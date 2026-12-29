@@ -1,7 +1,7 @@
-// Uso: npm run clave
+// Genera una clave de activación de un mes: npm run clave
 const pool = require('../config/db');
 const migrar = require('../database/migrar');
-const { nuevaClave, hashClave } = require('../utils/seguridad');
+const { nuevaClave, hashClave } = require('../utils/claves');
 
 async function generar() {
     await migrar();

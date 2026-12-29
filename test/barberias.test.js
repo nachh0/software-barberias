@@ -1,0 +1,277 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+
+// Estas pruebas borran la base: nunca usan DATABASE_URL
+if (!process.env.TEST_DATABASE_URL) {
+    test('barberías', { skip: 'Falta TEST_DATABASE_URL' }, () => {});
+    return;
+}
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+process.env.SESSION_SECRET = 'solo-para-pruebas';
+
+const pool = require('../config/db');
+const migrar = require('../database/migrar');
+const app = require('../app');
+const { nuevaClave, hashClave } = require('../utils/claves');
+const { hashear } = require('../utils/password');
+
+const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+const PASSWORD = 'clave-de-prueba';
+const LUNES = '2030-01-07';
+const PERSONA = { nombre: 'Ana', apellido: 'Paz' };
+let servidor;
+let base;
+
+async function pedir(metodo, ruta, { cookie, datos, cuerpo, tipo } = {}) {
+    const respuesta = await fetch(base + ruta, {
+        method: metodo,
+        headers: {
+            ...(cookie && { cookie }),
+            ...((datos || cuerpo) && { 'Content-Type': tipo || 'application/json' })
+        },
+        body: cuerpo || (datos && JSON.stringify(datos))
+    });
+    const esJson = respuesta.headers.get('content-type')?.includes('json');
+
+    return {
+        estado: respuesta.status,
+        cookie: respuesta.headers.get('set-cookie')?.split(';')[0],
+        tipo: respuesta.headers.get('content-type'),
+        datos: esJson ? await respuesta.json() : await respuesta.arrayBuffer()
+    };
+}
+
+async function crearClave() {
+    const clave = nuevaClave();
+    await pool.query(
+        'INSERT INTO claves_activacion (codigo_hash) VALUES ($1)',
+        [hashClave(clave)]
+    );
+    return clave;
+}
+
+const registrar = async (nombre_usuario, extra) =>
+    pedir('POST', '/api/barberia/registrar', {
+        datos: {
+            clave: await crearClave(), nombre: 'Barbería Ñandú',
+            nombre_usuario, password: PASSWORD, ...extra
+        }
+    });
+
+const ingresar = (nombre_usuario, password = PASSWORD) =>
+    pedir('POST', '/api/auth/login', { datos: { nombre_usuario, password } });
+
+// Barbería con un barbero que atiende los lunes y ofrece un servicio
+async function armar(usuario) {
+    const { cookie } = await registrar(usuario);
+    const crear = async (tabla, datos) =>
+        (await pedir('POST', `/api/${tabla}`, { cookie, datos })).datos;
+    const barbero = await crear('barberos', PERSONA);
+    const servicio = await crear('servicios',
+        { nombre: 'Corte', precio: 10, duracion: 30 });
+    await pool.query('INSERT INTO barbero_servicio VALUES ($1, $2)',
+        [barbero.id, servicio.id]);
+    await pool.query(
+        `INSERT INTO horarios_barberos
+             (barbero_id, dia_semana, hora_inicio, hora_fin)
+         VALUES ($1, 1, '09:00', '10:00')`, [barbero.id]);
+    const { slug } = (await pedir('GET', '/api/barberia', { cookie })).datos;
+
+    return { cookie, barbero, servicio, slug };
+}
+
+const reservar = (slug, { barbero, servicio }, horario = '09:00') =>
+    pedir('POST', `/api/turnos?barberia=${slug}`, {
+        datos: {
+            nombre: 'Juan', telefono: '1155550000', barbero_id: barbero.id,
+            servicio_id: servicio.id, fecha: LUNES, horario
+        }
+    });
+
+before(async () => {
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+    // Simula la base ya publicada, con datos de una única barbería
+    await pool.query(fs.readFileSync(
+        `${__dirname}/../database/migraciones/001_inicial.sql`, 'utf8'
+    ));
+    await pool.query(`
+        INSERT INTO clientes (nombre, apellido) VALUES ('Viejo', 'Dato');
+        INSERT INTO barberos (nombre, apellido) VALUES ('Beto', 'B');
+        INSERT INTO servicios (nombre, precio, duracion) VALUES ('Corte', 1, 30);
+        INSERT INTO turnos (cliente_id, barbero_id, servicio_id, fecha_hora)
+            VALUES (1, 1, 1, '${LUNES} 09:00');
+    `);
+    await pool.query(
+        `INSERT INTO usuarios (nombre_usuario, password_hash, rol)
+         VALUES ('anterior', $1, 'dueno')`, [await hashear(PASSWORD)]
+    );
+    await migrar();
+    await migrar();
+    servidor = app.listen(0);
+    base = `http://127.0.0.1:${servidor.address().port}`;
+});
+
+after(async () => {
+    servidor.close();
+    await pool.end();
+});
+
+test('el dueño anterior conserva su acceso y sus datos', async () => {
+    const { estado, cookie } = await ingresar('anterior');
+    assert.equal(estado, 200);
+    const { datos } = await pedir('GET', '/api/barberia', { cookie });
+    assert.equal(datos.slug, 'mi-barberia');
+    assert.equal(datos.activa, true);
+    assert.equal((await pedir('GET', '/api/clientes', { cookie })).datos[0].nombre, 'Viejo');
+    assert.equal(
+        (await pedir('GET', `/api/turnos?fecha=${LUNES}`, { cookie })).datos.length, 1);
+});
+
+test('la clave es obligatoria y sirve una sola vez', async () => {
+    assert.equal((await registrar('x', { clave: 'ZZZZ' })).estado, 400);
+    assert.equal((await registrar('x', { clave: undefined })).estado, 400);
+
+    const clave = await crearClave();
+    const resultados = await Promise.all([
+        registrar('u1', { clave }),
+        registrar('u2', { clave: clave.toLowerCase().replaceAll('-', '') })
+    ]);
+    assert.deepEqual(resultados.map((r) => r.estado).sort(), [200, 400]);
+});
+
+test('un usuario repetido no gasta la clave', async () => {
+    const clave = await crearClave();
+    assert.equal((await registrar('anterior', { clave })).estado, 409);
+    assert.equal((await registrar('otro', { clave })).estado, 200);
+});
+
+test('cada dueño solo ve y modifica lo suyo', async () => {
+    const { cookie: a } = await registrar('a');
+    const { cookie: b } = await registrar('b');
+    const casos = [
+        ['clientes', PERSONA, PERSONA, 'DELETE', ''],
+        ['barberos', PERSONA, { ...PERSONA, activo: true }, 'PATCH', '/desactivar'],
+        ['servicios', { nombre: 'Corte', precio: 10, duracion: 30 },
+            { nombre: 'Corte', precio: 20, duracion: 30 }, 'DELETE', '']
+    ];
+
+    for (const [tabla, nuevo, cambio, metodo, sufijo] of casos) {
+        const url = `/api/${tabla}`;
+        const creado = await pedir('POST', url, { cookie: a, datos: nuevo });
+        assert.equal(creado.estado, 201, tabla);
+        const fila = `${url}/${creado.datos.id}`;
+
+        assert.equal((await pedir('GET', url, { cookie: a })).datos.length, 1);
+        assert.deepEqual((await pedir('GET', url, { cookie: b })).datos, []);
+        assert.equal((await pedir('PUT', fila, { cookie: b, datos: cambio })).estado, 404);
+        assert.equal((await pedir(metodo, fila + sufijo, { cookie: b })).estado, 404);
+        assert.equal((await pedir('PUT', fila, { cookie: a, datos: cambio })).estado, 200);
+        assert.equal((await pedir(metodo, fila + sufijo, { cookie: a })).estado, 200);
+    }
+});
+
+test('reservas, agenda y accesos no cruzan barberías', async () => {
+    const a = await armar('ra');
+    const b = await armar('rb');
+    const libres = (slug, { barbero, servicio }) => pedir('GET',
+        `/api/turnos/disponibles?barberia=${slug}&barbero_id=${barbero.id}` +
+        `&servicio_id=${servicio.id}&fecha=${LUNES}`);
+
+    assert.notEqual(a.slug, b.slug);
+    assert.deepEqual((await libres(a.slug, a)).datos, ['09:00', '09:30']);
+    assert.equal((await libres(b.slug, a)).estado, 400);
+    assert.equal((await reservar(b.slug, a)).estado, 409);
+    assert.equal((await reservar(a.slug, a)).estado, 201);
+    assert.equal((await reservar(b.slug, b)).estado, 201);
+    assert.equal((await reservar('no-existe', a)).estado, 404);
+    assert.equal((await reservar('', a)).estado, 404);
+
+    // Ni aunque un servicio ajeno quede asignado por error
+    await pool.query('INSERT INTO barbero_servicio VALUES ($1, $2)',
+        [a.barbero.id, b.servicio.id]);
+    assert.deepEqual((await libres(a.slug, { ...a, servicio: b.servicio })).datos, []);
+
+    const agenda = (cookie) =>
+        pedir('GET', `/api/turnos?fecha=${LUNES}`, { cookie });
+    const [turno] = (await agenda(a.cookie)).datos;
+    assert.equal((await agenda(a.cookie)).datos.length, 1);
+    const confirmar = (cookie) => pedir('PATCH', `/api/turnos/${turno.id}/estado`,
+        { cookie, datos: { estado: 'confirmado' } });
+    assert.equal((await confirmar(b.cookie)).estado, 409);
+    assert.equal((await confirmar(a.cookie)).estado, 200);
+
+    // Accesos de barberos
+    const acceso = (cookie) => pedir('PUT', `/api/usuarios/barberos/${a.barbero.id}`,
+        { cookie, datos: { nombre_usuario: 'ana', password: PASSWORD } });
+    assert.equal((await acceso(b.cookie)).estado, 404);
+    assert.equal((await acceso(a.cookie)).estado, 200);
+    assert.equal(
+        (await pedir('GET', '/api/usuarios/barberos', { cookie: b.cookie })).datos.length, 1);
+    const { cookie: ana } = await ingresar('ana');
+    assert.equal((await agenda(ana)).datos.length, 1);
+    assert.equal((await pedir('POST', '/api/barberia/renovar',
+        { cookie: ana, datos: {} })).estado, 403);
+
+    // La base tampoco acepta la mezcla
+    await assert.rejects(pool.query(
+        'UPDATE turnos SET barbero_id = $1 WHERE id = $2', [b.barbero.id, turno.id]
+    ), { constraint: 'turnos_barbero_misma_barberia' });
+});
+
+test('la clave vencida bloquea panel y reservas hasta renovar', async () => {
+    const v = await armar('v');
+    const { cookie, slug } = v;
+    await pool.query(
+        "UPDATE barberias SET activa_hasta = now() - interval '1 day' WHERE slug = $1",
+        [slug]);
+
+    const ver = async (ruta, sesion) =>
+        (await pedir('GET', ruta, { cookie: sesion })).estado;
+    assert.equal(await ver('/api/clientes', cookie), 402);
+    assert.equal(await ver('/api/turnos', cookie), 402);
+    assert.equal(await ver(`/api/barberia/publica?barberia=${slug}`), 402);
+    assert.equal((await reservar(slug, v)).estado, 402);
+    assert.equal((await pedir('PUT', '/api/barberia',
+        { cookie, datos: { nombre: 'Z' } })).estado, 402);
+    assert.equal((await pedir('GET', '/api/barberia', { cookie })).datos.activa, false);
+
+    const renovar = (clave) =>
+        pedir('POST', '/api/barberia/renovar', { cookie, datos: { clave } });
+    assert.equal((await renovar('mala')).estado, 400);
+
+    const clave = await crearClave();
+    const primera = await renovar(clave);
+    assert.equal(primera.estado, 200);
+    assert.equal(await ver('/api/clientes', cookie), 200);
+    assert.equal((await reservar(slug, v)).estado, 201);
+    assert.equal((await renovar(clave)).estado, 400);
+
+    // Renovar antes de vencer suma el mes al final
+    const segunda = await renovar(await crearClave());
+    const dias = (new Date(segunda.datos.activa_hasta)
+        - new Date(primera.datos.activa_hasta)) / 86400000;
+    assert.ok(dias > 27 && dias < 32, `${dias}`);
+});
+
+test('nombre y logo de la barbería', async () => {
+    const { cookie } = await registrar('l');
+    const { slug } = (await pedir('GET', '/api/barberia', { cookie })).datos;
+    const subir = (cuerpo, sesion = cookie) => pedir('PUT', '/api/barberia/logo',
+        { cookie: sesion, cuerpo, tipo: 'image/png' });
+
+    assert.equal((await pedir('GET', `/api/barberia/logo/${slug}`)).estado, 404);
+    assert.equal((await subir(PNG, null)).estado, 401);
+    assert.equal((await subir(Buffer.from('<svg onload="x">'))).estado, 400);
+    assert.equal((await subir(Buffer.alloc(2 * 1024 * 1024))).estado, 413);
+    assert.equal((await subir(PNG)).estado, 200);
+
+    const logo = await pedir('GET', `/api/barberia/logo/${slug}`);
+    assert.equal(logo.tipo, 'image/png');
+    assert.deepEqual(Buffer.from(logo.datos), PNG);
+
+    await pedir('PUT', '/api/barberia', { cookie, datos: { nombre: 'Nueva' } });
+    assert.deepEqual(
+        (await pedir('GET', `/api/barberia/publica?barberia=${slug}`)).datos,
+        { nombre: 'Nueva', slug, tiene_logo: true });
+});
