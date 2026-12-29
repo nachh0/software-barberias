@@ -2,15 +2,15 @@ const pool = require('../config/db');
 const { fechaValida } = require('./turnosController');
 const { medioValido, montoValido } = require('../utils/caja');
 
-// Cargar un gasto o un adelanto a un barbero
+// Cargar un gasto, o un adelanto o pago a un barbero
 exports.crearMovimiento = async (req, res) => {
     const {
         tipo, fecha, monto, medio_pago, detalle = '', barbero_id
     } = req.body || {};
-    const esAdelanto = tipo === 'adelanto';
+    const esGasto = tipo === 'gasto';
 
     if (
-        !(esAdelanto || tipo === 'gasto') ||
+        !['gasto', 'adelanto', 'pago'].includes(tipo) ||
         !fechaValida(fecha) ||
         !montoValido(monto, 0.01) ||
         !medioValido(medio_pago)
@@ -22,12 +22,12 @@ exports.crearMovimiento = async (req, res) => {
 
     if (
         typeof detalle !== 'string' || detalle.trim().length > 200 ||
-        (!esAdelanto && !detalle.trim())
+        (esGasto && !detalle.trim())
     ) {
         return res.status(400).json({ error: 'Escribí en qué se gastó' });
     }
 
-    if (esAdelanto && !Number.isInteger(barbero_id)) {
+    if (!esGasto && !Number.isInteger(barbero_id)) {
         return res.status(400).json({ error: 'Elegí el barbero' });
     }
 
@@ -39,7 +39,7 @@ exports.crearMovimiento = async (req, res) => {
              RETURNING id`,
             [
                 req.barberia.id, tipo, fecha, monto, medio_pago,
-                detalle.trim(), esAdelanto ? barbero_id : null
+                detalle.trim(), esGasto ? null : barbero_id
             ]
         );
 

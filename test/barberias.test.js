@@ -19,7 +19,7 @@ const { hashear } = require('../utils/password');
 const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
 const PASSWORD = 'clave-de-prueba';
 const LUNES = '2030-01-07';
-const SIN_CAJA = { gastos: 0, propinas: 0, adelantos: 0, a_pagar: 0 };
+const SIN_CAJA = { gastos: 0, propinas: 0, pagado: 0 };
 const PERSONA = { nombre: 'Ana', apellido: 'Paz' };
 let servidor;
 let base;
@@ -454,10 +454,13 @@ test('comisiones y balance', async () => {
     assert.equal(await comision(33.33), 200);
     const uno = {
         ...SIN_CAJA, turnos: 1, cobrado: 99.99, comisiones: 33.33,
-        barberia: 66.66, a_pagar: 33.33
+        barberia: 66.66
     };
     assert.deepEqual((await ver(`fecha=${LUNES}`)).barberos,
-        [{ barbero: 'Ana Paz', falta_comision: false, ...uno }]);
+        [{
+            barbero: 'Ana Paz', falta_comision: false, anterior: 0,
+            a_pagar: 33.33, ...uno
+        }]);
 
     // Un cambio de precio o de porcentaje no toca lo anterior
     await precio(200);
@@ -467,7 +470,7 @@ test('comisiones y balance', async () => {
     await completar('09:30');
     const dos = {
         ...SIN_CAJA, turnos: 2, cobrado: 299.99, comisiones: 133.33,
-        barberia: 166.66, a_pagar: 133.33
+        barberia: 166.66
     };
     assert.deepEqual((await ver(`fecha=${LUNES}`)).total, dos);
 
@@ -546,11 +549,14 @@ test('caja: medio de pago, propinas, gastos y adelantos', async () => {
     const dia = await ver();
     const barbero = {
         turnos: 1, cobrado: 10, comisiones: 4, gastos: 0, barberia: 6,
-        propinas: 3, adelantos: 2, a_pagar: 5
+        propinas: 3, pagado: 2
     };
     assert.deepEqual(dia.total, { ...barbero, gastos: 5.5, barberia: 0.5 });
     assert.deepEqual(dia.barberos,
-        [{ barbero: 'Ana Paz', falta_comision: false, ...barbero }]);
+        [{
+            barbero: 'Ana Paz', falta_comision: false, anterior: 0,
+            a_pagar: 5, ...barbero
+        }]);
     assert.deepEqual(dia.medios, [
         { medio: 'debito', entro: 13, salio: 0, saldo: 13 },
         { medio: 'efectivo', entro: 0, salio: 7.5, saldo: -7.5 }
@@ -562,6 +568,22 @@ test('caja: medio de pago, propinas, gastos y adelantos', async () => {
     assert.equal(mes.total.gastos, 6.5);
     assert.deepEqual(mes.dias.map((d) => [d.fecha, d.barberia]),
         [[LUNES, 0.5], ['2030-01-31', -1]]);
+
+    // El saldo pasa de un mes a otro: lo que falta pagar y lo pagado de más
+    const saldo = async (filtro) => (await ver(filtro)).barberos
+        .map((f) => [f.anterior, f.pagado, f.a_pagar]);
+    const pagar = (fecha, monto) => cargar(
+        { tipo: 'pago', detalle: '', barbero_id: a.barbero.id, fecha, monto });
+    assert.equal((await cargar({ tipo: 'pago' })).estado, 400);
+    assert.deepEqual(await saldo('mes=2030-02'), [[5, 0, 5]]);
+    assert.equal((await pagar('2030-02-01', 9)).estado, 201);
+    assert.deepEqual(await saldo('mes=2030-01'), [[0, 2, 5]]);
+    assert.deepEqual(await saldo('mes=2030-02'), [[5, 9, -4]]);
+    assert.deepEqual(await saldo('fecha=2030-02-02'), [[-4, 0, -4]]);
+    const marzo = await ver('mes=2030-03');
+    assert.deepEqual([marzo.dias, marzo.medios, marzo.total.barberia], [[], [], 0]);
+    assert.deepEqual((await ver('mes=2030-03', b.cookie)).barberos, []);
+    assert.equal((await ver('mes=2030-02')).total.barberia, -100);
 
     // Nadie ve ni borra lo de otra barbería
     assert.deepEqual((await ver('mes=2030-01', b.cookie)).movimientos, []);
