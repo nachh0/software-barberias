@@ -110,6 +110,8 @@ before(async () => {
         INSERT INTO turnos
             (cliente_id, barbero_id, servicio_id, fecha_hora, estado)
             VALUES (1, 1, 1, '2020-01-06 09:00', 'completado');
+        INSERT INTO bloqueos (barbero_id, fecha_hora_inicio, fecha_hora_fin)
+            VALUES (1, '2030-02-04', '2030-02-06');
     `);
     await pool.query(
         `INSERT INTO usuarios (nombre_usuario, password_hash, rol)
@@ -308,6 +310,100 @@ test('horario semanal de los barberos', async () => {
     // Una semana vacía deja al barbero sin atender
     assert.equal(await guardar([a.barbero.id], []), 200);
     assert.equal((await reservar(a.slug, a)).estado, 409);
+});
+
+test('feriados y vacaciones', async () => {
+    const a = await armar('fa');
+    const b = await armar('fb');
+    const crear = async (datos) => (await pedir('POST', '/api/barberos',
+        { cookie: a.cookie, datos })).datos;
+    const otro = await crear({ ...PERSONA, servicios: [a.servicio.id] });
+    await guardarHorarios(a.cookie, [otro.id], [[1, '09:00', '10:00']]);
+
+    const cerrar = async (datos, cookie = a.cookie) => (await pedir('POST',
+        '/api/bloqueos', { cookie, datos })).estado;
+    const ver = async (cookie = a.cookie) =>
+        (await pedir('GET', '/api/bloqueos', { cookie })).datos;
+    const abrir = async (id, cookie = a.cookie) =>
+        (await pedir('DELETE', `/api/bloqueos/${id}`, { cookie })).estado;
+    // Lo que ve el cliente y lo que ve el dueño al cargar un turno
+    const libres = async (barbero, fecha = LUNES, de = a) => {
+        const url = `/api/turnos/disponibles?barbero_id=${barbero.id}` +
+            `&servicio_id=${de.servicio.id}&fecha=${fecha}`;
+        const { datos } = await pedir('GET', `${url}&barberia=${de.slug}`);
+        assert.deepEqual(
+            (await pedir('GET', url, { cookie: de.cookie })).datos, datos);
+        return datos.length;
+    };
+    const dia = { desde: LUNES, hasta: LUNES };
+
+    // El bloqueo anterior a esta pantalla sigue en su barbería
+    const { cookie: anterior } = await ingresar('anterior');
+    assert.deepEqual((await ver(anterior)).map((c) => [c.desde, c.hasta]),
+        [['2030-02-04', '2030-02-05']]);
+
+    for (const datos of [
+        {}, { desde: LUNES }, { desde: LUNES, hasta: '2030-01-06' },
+        { desde: LUNES, hasta: '2203-01-07' }, { ...dia, barbero_id: 'x' },
+        { ...dia, motivo: 'x'.repeat(201) },
+        { desde: '2020-01-06', hasta: '2020-01-06' }
+    ]) {
+        assert.equal(await cerrar(datos), 400);
+    }
+    assert.equal(await cerrar({ ...dia, barbero_id: b.barbero.id }), 404);
+    assert.deepEqual(await ver(), []);
+
+    // Vacaciones de uno: el otro atiende, y el turno reservado sigue en pie
+    assert.equal((await reservar(a.slug, a)).estado, 201);
+    assert.equal(await cerrar({
+        barbero_id: a.barbero.id, desde: '2030-01-05', hasta: LUNES,
+        motivo: ' Playa '
+    }), 201);
+    const [vacaciones] = await ver();
+    assert.deepEqual(vacaciones, {
+        id: vacaciones.id, barbero_id: a.barbero.id, barbero: 'Ana Paz',
+        desde: '2030-01-05', hasta: LUNES, motivo: 'Playa',
+        turnos: [{ fecha: LUNES, hora: '09:00', cliente: 'Juan',
+            telefono: '1155550000', barbero: 'Ana Paz' }]
+    });
+    assert.equal(await libres(a.barbero), 0);
+    assert.equal(await libres(a.barbero, '2030-01-14'), 2);
+    assert.equal(await libres(otro), 2);
+    assert.equal((await reservar(a.slug, a, '09:30')).estado, 409);
+    assert.equal((await pedir('POST', '/api/turnos/panel', {
+        cookie: a.cookie, datos: {
+            nombre: 'Leo', barbero_id: a.barbero.id,
+            servicio_id: a.servicio.id, fecha: LUNES, horario: '09:30'
+        }
+    })).estado, 409);
+
+    // El mismo día no se cierra dos veces para la misma persona
+    assert.equal(await cerrar({ ...dia, barbero_id: a.barbero.id }), 409);
+
+    // Feriado: cierra a todos, también a quien se agrega después
+    assert.equal(await cerrar(dia), 201);
+    assert.equal(await cerrar(dia), 409);
+    const nuevo = await crear({ ...PERSONA, servicios: [a.servicio.id] });
+    await guardarHorarios(a.cookie, [nuevo.id], [[1, '09:00', '10:00']]);
+    assert.equal(await libres(otro), 0);
+    assert.equal(await libres(nuevo), 0);
+    assert.equal(await libres(b.barbero, LUNES, b), 2);
+    assert.deepEqual(await ver(b.cookie), []);
+
+    // Un turno cancelado deja de figurar
+    const feriado = (await ver()).find((c) => c.barbero_id === null);
+    assert.equal(feriado.turnos.length, 1);
+    await pool.query("UPDATE turnos SET estado = 'cancelado' WHERE barbero_id = $1",
+        [a.barbero.id]);
+    assert.deepEqual((await ver()).map((c) => c.turnos), [[], []]);
+
+    // Solo su dueño lo vuelve a abrir
+    assert.equal(await abrir(feriado.id, b.cookie), 404);
+    assert.equal(await abrir('x'), 404);
+    assert.equal(await abrir(feriado.id), 200);
+    assert.equal(await abrir(feriado.id), 404);
+    assert.equal(await libres(otro), 2);
+    assert.equal(await libres(a.barbero), 0);
 });
 
 test('comisiones y balance', async () => {

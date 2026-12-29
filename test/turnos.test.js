@@ -44,8 +44,9 @@ test('reserva sin cuenta', async (t) => {
         INSERT INTO horarios_barberos
             (barbero_id, dia_semana, hora_inicio, hora_fin)
             VALUES (1, 1, '09:00', '12:00');
-        INSERT INTO bloqueos (barbero_id, fecha_hora_inicio, fecha_hora_fin)
-            VALUES (1, '${LUNES} 11:30', '${LUNES} 12:00');
+        INSERT INTO bloqueos
+            (barberia_id, barbero_id, fecha_hora_inicio, fecha_hora_fin)
+            VALUES (1, 1, '${LUNES} 11:30', '${LUNES} 12:00');
     `);
 
     // El controlador usa esta conexión y no puede cerrar la transacción

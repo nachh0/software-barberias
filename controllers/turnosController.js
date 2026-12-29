@@ -31,7 +31,8 @@ const SQL_DISPONIBLES = `
       )
       AND NOT EXISTS (
           SELECT 1 FROM bloqueos bl
-          WHERE bl.barbero_id = b.id
+          WHERE bl.barberia_id = b.barberia_id
+            AND (bl.barbero_id IS NULL OR bl.barbero_id = b.id)
             AND bl.fecha_hora_inicio
                 < inicio + make_interval(mins => s.duracion)
             AND bl.fecha_hora_fin > inicio

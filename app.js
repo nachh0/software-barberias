@@ -9,6 +9,7 @@ const barberosRoutes = require('./routes/barberos');
 const horariosRoutes = require('./routes/horarios');
 const serviciosRoutes = require('./routes/servicios');
 const turnosRoutes = require('./routes/turnos');
+const bloqueosRoutes = require('./routes/bloqueos');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const authRoutes = require('./routes/auth');
@@ -81,6 +82,7 @@ app.get('/api/estado', async (req, res) => {
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/barberos', barberosRoutes);
 app.use('/api/horarios', horariosRoutes);
+app.use('/api/bloqueos', bloqueosRoutes);
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/turnos', turnosRoutes);
 app.use('/api/auth', authRoutes);
