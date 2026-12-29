@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Mis turnos</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/agenda.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body data-solo-lectura>
+    <header>
+        <h1>Software de Barbería</h1>
+        <p>Mis turnos</p>
+        <nav aria-label="Sesión">
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <p id="mensaje" role="status"></p>
+
+        <section class="panel">
+            <h2 id="titulo-pendientes">Por confirmar</h2>
+            <table class="agenda" aria-labelledby="titulo-pendientes">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Barbero</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="pendientes"></tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <h2 id="titulo-dia">Agenda del día</h2>
+            <label for="fecha">Día</label>
+            <input type="date" id="fecha" required>
+            <table class="agenda" aria-labelledby="titulo-dia">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Barbero</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="dia"></tbody>
+            </table>
+        </section>
+    </main>
+</body>
+</html>

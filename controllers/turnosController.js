@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { enlaceConfirmacion } = require('../utils/whatsapp');
 
 // Horarios libres de un barbero para un servicio y un día.
 // shortcut: zona horaria fija de Argentina, cambiar al sumar barberías de otro país
@@ -141,6 +142,26 @@ exports.crearTurno = async (req, res) => {
             });
         }
 
+        // Un mismo celular no puede acaparar la agenda
+        const { rows: [{ activos }] } = await db.query(
+            `SELECT COUNT(*)::int AS activos
+             FROM turnos t
+             JOIN clientes c ON c.id = t.cliente_id
+             WHERE regexp_replace(c.telefono, '\\D', '', 'g') = $1
+               AND t.estado IN ('pendiente', 'confirmado')
+               AND t.fecha_hora > NOW() AT TIME ZONE
+                   'America/Argentina/Buenos_Aires'`,
+            [celular]
+        );
+
+        if (activos >= 3) {
+            await db.query('ROLLBACK');
+            return res.status(409).json({
+                error: 'Ese celular ya tiene 3 turnos reservados. ' +
+                    'Comunicate con la barbería para sumar otro.'
+            });
+        }
+
         // Mismo celular y nombre: es el mismo cliente
         const existente = await db.query(
             `SELECT id FROM clientes
@@ -180,5 +201,83 @@ exports.crearTurno = async (req, res) => {
         res.status(500).json({ error: 'No se pudo reservar el turno' });
     } finally {
         if (db) db.release();
+    }
+};
+
+// Turnos de un día o, sin fecha, los próximos por confirmar.
+// El dueño ve todos; cada barbero, solo los suyos.
+exports.listarTurnos = async (req, res) => {
+    const { fecha } = req.query;
+    const { rol, barbero_id } = req.session.usuario;
+
+    if (fecha !== undefined && !fechaValida(fecha)) {
+        return res.status(400).json({ error: 'La fecha no es válida' });
+    }
+
+    try {
+        const { rows } = await pool.query(
+            `SELECT t.id, t.estado,
+                    to_char(t.fecha_hora, 'YYYY-MM-DD') AS fecha,
+                    to_char(t.fecha_hora, 'HH24:MI') AS hora,
+                    TRIM(c.nombre || ' ' || c.apellido) AS cliente,
+                    c.telefono,
+                    s.nombre AS servicio,
+                    TRIM(b.nombre || ' ' || b.apellido) AS barbero
+             FROM turnos t
+             JOIN clientes c ON c.id = t.cliente_id
+             JOIN servicios s ON s.id = t.servicio_id
+             JOIN barberos b ON b.id = t.barbero_id
+             WHERE ($2::int IS NULL OR t.barbero_id = $2)
+               AND (t.fecha_hora::date = $1::date
+                OR ($1::date IS NULL AND t.estado = 'pendiente'
+                    AND t.fecha_hora::date >= (NOW() AT TIME ZONE
+                        'America/Argentina/Buenos_Aires')::date))
+             ORDER BY t.fecha_hora, barbero`,
+            [fecha ?? null, rol === 'dueno' ? null : barbero_id]
+        );
+
+        res.json(rows.map((turno) => ({
+            ...turno,
+            whatsapp: enlaceConfirmacion(turno)
+        })));
+    } catch (error) {
+        console.error('Error al listar turnos:', error.message);
+        res.status(500).json({ error: 'No se pudieron obtener los turnos' });
+    }
+};
+
+// Estado nuevo -> estados desde los que se puede llegar.
+// Un cancelado no se reactiva: su horario puede estar ocupado por otro turno.
+const CAMBIOS = new Map([
+    ['confirmado', ['pendiente']],
+    ['completado', ['confirmado']],
+    ['cancelado', ['pendiente', 'confirmado']]
+]);
+
+exports.cambiarEstado = async (req, res) => {
+    const { id } = req.params;
+    const { estado } = req.body || {};
+
+    if (!/^\d{1,9}$/.test(id) || !CAMBIOS.has(estado)) {
+        return res.status(400).json({ error: 'El cambio no es válido' });
+    }
+
+    try {
+        const { rowCount } = await pool.query(
+            `UPDATE turnos SET estado = $1
+             WHERE id = $2 AND estado = ANY($3)`,
+            [estado, id, CAMBIOS.get(estado)]
+        );
+
+        if (rowCount === 0) {
+            return res.status(409).json({
+                error: 'El turno cambió o ya no existe. Revisá la agenda.'
+            });
+        }
+
+        res.json({ mensaje: `Turno ${estado}` });
+    } catch (error) {
+        console.error('Error al cambiar el turno:', error.message);
+        res.status(500).json({ error: 'No se pudo cambiar el turno' });
     }
 };

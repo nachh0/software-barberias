@@ -18,10 +18,12 @@ exports.login = async (req, res) => {
 
     try {
         const resultado = await pool.query(`
-            SELECT id, nombre_usuario, password_hash,
-                   rol, barbero_id
-            FROM usuarios
-            WHERE nombre_usuario = $1 AND activo = TRUE
+            SELECT u.id, u.nombre_usuario, u.password_hash,
+                   u.rol, u.barbero_id
+            FROM usuarios u
+            LEFT JOIN barberos b ON b.id = u.barbero_id
+            WHERE u.nombre_usuario = $1 AND u.activo
+              AND COALESCE(b.activo, TRUE)
         `, [nombre_usuario.trim()]);
 
         if (resultado.rows.length === 0) {

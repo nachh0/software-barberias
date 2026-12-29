@@ -10,6 +10,7 @@ const turnosRoutes = require('./routes/turnos');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const authRoutes = require('./routes/auth');
+const usuariosRoutes = require('./routes/usuarios');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -71,6 +72,7 @@ app.use('/api/barberos', barberosRoutes);
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/turnos', turnosRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/usuarios', usuariosRoutes);
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor activo en el puerto ${PORT}`);
 });

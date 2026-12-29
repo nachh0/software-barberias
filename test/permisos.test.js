@@ -17,7 +17,7 @@ app.use((req, res, next) => {
     req.session = rol ? { usuario: { rol } } : {};
     next();
 });
-for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos']) {
+for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios']) {
     app.use(`/${ruta}`, require(`../routes/${ruta}`));
 }
 
@@ -36,7 +36,9 @@ test('permisos de la API', async (t) => {
         ['POST', '/barberos'], ['PUT', '/barberos/1'],
         ['PATCH', '/barberos/1/desactivar'],
         ['POST', '/servicios'], ['PUT', '/servicios/1'],
-        ['DELETE', '/servicios/1']
+        ['DELETE', '/servicios/1'],
+        ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
+        ['PATCH', '/turnos/1/estado']
     ];
 
     for (const [metodo, ruta] of privadas) {
@@ -44,6 +46,9 @@ test('permisos de la API', async (t) => {
         assert.equal(await pedir(metodo, ruta, 'barbero'), 403);
         assert.ok(![401, 403].includes(await pedir(metodo, ruta, 'dueno')));
     }
+
+    assert.equal(await pedir('GET', '/turnos'), 401);
+    assert.equal(await pedir('GET', '/turnos', 'dueno'), 200);
 
     assert.equal(await pedir('GET', '/servicios'), 200);
     assert.equal(await pedir('GET', '/barberos'), 200);

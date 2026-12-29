@@ -6,12 +6,18 @@
     <title>Barbería | Clientes</title>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/main.js" defer></script>
+    <script src="/js/salir.js" defer></script>
 </head>
 <body>
     <header>
         <h1>Software de Barbería</h1>
         <p>Panel de gestión</p>
-        <button type="button" id="salir">Cerrar sesión</button>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/" aria-current="page">Clientes</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
     </header>
 
     <main>

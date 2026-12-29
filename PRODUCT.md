@@ -34,8 +34,8 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes con pantalla; API de barberos, servicios y horarios; inicio de sesión del dueño; reserva pública de turnos con disponibilidad.
-- **Sin construir:** agenda de turnos para el dueño y el barbero, gestión de usuarios, y las pantallas de barbero y administración (archivos vacíos).
+- **Con código:** gestión de clientes con pantalla; API de barberos, servicios y horarios; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos.
+- **Sin construir:** pantallas para editar barberos, servicios y horarios.
 
 Reglas del producto:
 

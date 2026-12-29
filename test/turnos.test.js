@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const pool = require('../config/db');
 const turnos = require('../controllers/turnosController');
+const usuarios = require('../controllers/usuariosController');
+const { puedeVerAgenda } = require('../middleware/auth');
 
 const LUNES = '2030-01-07';
 
@@ -84,6 +86,66 @@ test('reserva sin cuenta', async (t) => {
     assert.equal((await reservar({ horario: '09:00' })).codigo, 201);
     const { rows } = await db.query('SELECT nombre, telefono FROM clientes');
     assert.deepEqual(rows, [{ nombre: 'Juan', telefono: '1155550000' }]);
+
+    const DUENO = { usuario: { rol: 'dueno' } };
+    const listar = async (query, session = DUENO) => (await llamar(
+        turnos.listarTurnos, { query, session }
+    )).datos.map((turno) => `${turno.hora} ${turno.cliente} ${turno.estado}`);
+    const cambiar = async (id, estado) => (await llamar(
+        turnos.cambiarEstado, { params: { id }, body: { estado } }
+    )).codigo;
+
+    assert.deepEqual(await listar({ fecha: LUNES }),
+        ['09:00 Juan pendiente', '10:00 Juan pendiente']);
+    assert.deepEqual(await listar({ fecha: '2030-01-08' }), []);
+
+    // Cada barbero ve solo lo suyo y pierde el acceso al desactivarse
+    const barbero = (barbero_id) => ({ usuario: { rol: 'barbero', barbero_id } });
+    assert.equal((await listar({ fecha: LUNES }, barbero(1))).length, 2);
+    assert.deepEqual(await listar({ fecha: LUNES }, barbero(2)), []);
+    assert.deepEqual(await listar({}, barbero(2)), []);
+
+    const entra = async () => {
+        let paso = false;
+        await llamar((req, res) => puedeVerAgenda(req, res, () => { paso = true; }),
+            { session: barbero(1) });
+        return paso;
+    };
+    assert.equal(await entra(), true);
+    await db.query('UPDATE barberos SET activo = FALSE');
+    assert.equal(await entra(), false);
+    await db.query('UPDATE barberos SET activo = TRUE');
+
+    // Dar acceso dos veces reemplaza el usuario y cierra sus sesiones
+    const acceso = async (id, nombre_usuario, password = 'clave-de-prueba') =>
+        (await llamar(usuarios.guardarBarbero, {
+            params: { id }, body: { nombre_usuario, password }
+        })).codigo;
+    assert.equal(await acceso('1', 'ana', 'corta'), 400);
+    assert.equal(await acceso('9', 'nadie'), 404);
+    assert.equal(await acceso('1', 'ana'), 200);
+    await db.query(`INSERT INTO session VALUES
+        ('a', '{"usuario":{"barbero_id":1}}', NOW()),
+        ('b', '{"usuario":{"barbero_id":null}}', NOW())`);
+    assert.equal(await acceso('1', 'ana2'), 200);
+    assert.deepEqual((await db.query(
+        'SELECT nombre_usuario, rol FROM usuarios')).rows,
+        [{ nombre_usuario: 'ana2', rol: 'barbero' }]);
+    assert.deepEqual((await db.query('SELECT sid FROM session')).rows,
+        [{ sid: 'b' }]);
+
+    // Un celular reserva hasta 3 turnos activos, aunque cambie el nombre
+    assert.equal((await reservar({ horario: '10:30', nombre: 'Otro' })).codigo, 201);
+    assert.equal((await reservar({ horario: '11:00', nombre: 'Mas' })).codigo, 409);
+    await db.query("DELETE FROM turnos WHERE id = 3");
+
+    assert.equal(await cambiar('1', 'completado'), 409);
+    assert.equal(await cambiar('1', 'confirmado'), 200);
+    assert.deepEqual(await listar({}), ['09:00 Juan pendiente']);
+    assert.equal(await cambiar('1', 'cancelado'), 200);
+    assert.equal(await cambiar('1', 'confirmado'), 409);
+    assert.equal(await cambiar('1', 'pendiente'), 400);
+    assert.equal(await cambiar('x', 'confirmado'), 400);
 
     await db.query("UPDATE turnos SET estado = 'cancelado'");
     assert.equal((await libres(1)).datos.length, 5);

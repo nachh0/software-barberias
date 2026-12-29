@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Barberos</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/barberos.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/barberos.html" aria-current="page">Barberos</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="panel">
+            <h2>Acceso de los barberos</h2>
+            <p>Cada barbero entra con su usuario y ve solo sus turnos. Si ya
+               tiene acceso, guardar reemplaza su usuario y contraseña.</p>
+
+            <form id="form-acceso">
+                <label for="barbero">Barbero</label>
+                <select id="barbero" required></select>
+
+                <label for="usuario">Usuario</label>
+                <input id="usuario" autocomplete="off" autocapitalize="none"
+                       maxlength="50" required>
+
+                <label for="password">Contraseña (mínimo 10 caracteres)</label>
+                <input type="password" id="password" minlength="10"
+                       autocomplete="new-password" required>
+
+                <button type="submit" id="guardar">Guardar acceso</button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+        </section>
+    </main>
+</body>
+</html>

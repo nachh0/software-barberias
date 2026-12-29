@@ -22,7 +22,8 @@ formulario.addEventListener('submit', async (evento) => {
             throw new Error((await respuesta.json()).error);
         }
 
-        location.href = '/';
+        const { usuario } = await respuesta.json();
+        location.href = usuario.rol === 'dueno' ? '/admin/' : '/barbero/';
     } catch (error) {
         mensaje.className = 'error';
         mensaje.textContent = error.message || 'No se pudo iniciar sesión';

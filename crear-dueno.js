@@ -1,8 +1,10 @@
 // Crea un usuario dueño: npm run crear-dueno
 const readline = require('readline/promises');
 const { Writable } = require('stream');
-const bcrypt = require('bcrypt');
 const pool = require('./config/db');
+const {
+    ERROR_PASSWORD, passwordValida, hashear
+} = require('./utils/password');
 
 let oculto = false;
 
@@ -34,15 +36,12 @@ async function crearDueno() {
     if (!usuario) throw new Error('El usuario es obligatorio');
     if (password !== repetida) throw new Error('Las contraseñas no coinciden');
 
-    // bcrypt ignora lo que pase de 72 bytes
-    if (password.length < 10 || Buffer.byteLength(password) > 72) {
-        throw new Error('La contraseña debe tener entre 10 y 72 caracteres');
-    }
+    if (!passwordValida(password)) throw new Error(ERROR_PASSWORD);
 
     await pool.query(
         `INSERT INTO usuarios (nombre_usuario, password_hash, rol)
          VALUES ($1, $2, 'dueno')`,
-        [usuario, await bcrypt.hash(password, 12)]
+        [usuario, await hashear(password)]
     );
 
     console.log(`Dueño "${usuario}" creado`);
