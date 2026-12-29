@@ -359,12 +359,17 @@ const CAMBIOS = new Map([
     ['cancelado', ['pendiente', 'confirmado']]
 ]);
 
-// Al completar, el turno guarda su precio y su comisión para el balance
+// Al completar, el turno guarda su precio y su comisión para el balance.
+// Con `deshacer`, uno completado vuelve a confirmado y los pierde; se pide
+// aparte para que "Confirmar" en una agenda desactualizada no lo deshaga
 exports.cambiarEstado = async (req, res) => {
     const { id } = req.params;
-    const { estado } = req.body || {};
+    const { estado, deshacer } = req.body || {};
+    const desde = deshacer === true
+        ? estado === 'confirmado' && ['completado']
+        : CAMBIOS.get(estado);
 
-    if (!/^\d{1,9}$/.test(id) || !CAMBIOS.has(estado)) {
+    if (!/^\d{1,9}$/.test(id) || !desde) {
         return res.status(400).json({ error: 'El cambio no es válido' });
     }
 
@@ -381,7 +386,7 @@ exports.cambiarEstado = async (req, res) => {
              FROM servicios s, barberos b
              WHERE s.id = t.servicio_id AND b.id = t.barbero_id
                AND t.id = $2 AND t.estado = ANY($3) AND t.barberia_id = $4`,
-            [estado, id, CAMBIOS.get(estado), req.barberia.id]
+            [estado, id, desde, req.barberia.id]
         );
 
         if (rowCount === 0) {

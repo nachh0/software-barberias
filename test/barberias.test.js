@@ -436,6 +436,21 @@ test('comisión propia de un servicio', async () => {
     await completar(barba, '10:00');
     assert.equal(await comisiones(), 29.5);
 
+    // Deshacer lo saca del balance; al completarlo de nuevo usa lo actual
+    const { rows: [{ id }] } = await pool.query(
+        `SELECT id FROM turnos WHERE barbero_id = $1 AND servicio_id = $2`,
+        [a.barbero.id, a.servicio.id]);
+    const cambiar = async (datos) => (await pedir('PATCH',
+        `/api/turnos/${id}/estado`, { cookie: a.cookie, datos })).estado;
+    const deshacer = { estado: 'confirmado', deshacer: true };
+    assert.equal(await cambiar({ estado: 'confirmado' }), 409);
+    assert.equal(await cambiar({ estado: 'cancelado', deshacer: true }), 400);
+    assert.equal(await cambiar(deshacer), 200);
+    assert.equal(await cambiar(deshacer), 409);
+    assert.equal(await comisiones(), 25.5);
+    assert.equal(await cambiar({ estado: 'completado' }), 200);
+    assert.equal(await comisiones(), 34.5);
+
     // Sin mandarlas se conservan; vacías vuelven al general
     assert.equal(await guardar({ servicios }), 200);
     assert.deepEqual(await propias(), { [barba.id]: 0 });

@@ -5,7 +5,8 @@ const mostrado = {};
 
 const ACCIONES = {
     pendiente: [['Confirmar', 'confirmado'], ['Cancelar', 'cancelado']],
-    confirmado: [['Completar', 'completado'], ['Cancelar', 'cancelado']]
+    confirmado: [['Completar', 'completado'], ['Cancelar', 'cancelado']],
+    completado: [['Deshacer', 'confirmado']]
 };
 
 async function consultar(url, opciones) {
@@ -121,6 +122,8 @@ function avisar(turno) {
 }
 
 async function cambiarEstado(turno, estado, boton) {
+    const deshacer = turno.estado === 'completado';
+
     if (
         estado === 'cancelado' &&
         !confirm(`¿Cancelar el turno de ${turno.cliente}? No se puede deshacer.`)
@@ -134,11 +137,14 @@ async function cambiarEstado(turno, estado, boton) {
         const datos = await consultar(`/api/turnos/${turno.id}/estado`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ estado })
+            body: JSON.stringify({ estado, deshacer })
         });
-        mensaje.textContent = `${datos.mensaje}: ${turno.cliente}, ${turno.hora}. `;
+        mensaje.textContent = deshacer
+            ? `El turno de ${turno.cliente}, ${turno.hora}, volvió a ` +
+                'confirmado y ya no suma en el balance.'
+            : `${datos.mensaje}: ${turno.cliente}, ${turno.hora}. `;
 
-        if (estado === 'confirmado') avisar(turno);
+        if (estado === 'confirmado' && !deshacer) avisar(turno);
     } catch (error) {
         mensaje.textContent = error.message;
     }
