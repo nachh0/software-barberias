@@ -34,9 +34,9 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero y balance diario y mensual del dueño.
+- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero y balance diario y mensual del dueño.
 - **Varias barberías:** cada una con sus datos separados, nombre, logo y link de reservas. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
-- **Sin construir:** cancelación por el cliente, código QR y carga de días libres o feriados.
+- **Sin construir:** código QR y carga de días libres o feriados.
 
 Reglas del producto:
 
