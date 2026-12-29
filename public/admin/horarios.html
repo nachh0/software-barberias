@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/api.js" defer></script>
     <script src="/js/horarios.js" defer></script>
+    <script src="/js/dias-cerrados.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
@@ -52,6 +53,37 @@
             </form>
 
             <p id="mensaje" role="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Feriados y vacaciones</h2>
+            <p>En los días cerrados no se pueden reservar turnos. Los que ya
+               estaban reservados no se cancelan solos.</p>
+
+            <form id="form-cierre">
+                <label for="cierre-barbero">Quién no atiende</label>
+                <select id="cierre-barbero">
+                    <option value="">Toda la barbería</option>
+                </select>
+
+                <label for="cierre-desde">Primer día cerrado</label>
+                <input type="date" id="cierre-desde" required>
+
+                <label for="cierre-hasta">Último día cerrado</label>
+                <input type="date" id="cierre-hasta" required>
+
+                <label for="cierre-motivo">Motivo (opcional, solo lo ves vos)</label>
+                <input type="text" id="cierre-motivo" maxlength="200"
+                       autocomplete="off">
+
+                <button type="submit">Cerrar días</button>
+            </form>
+
+            <p id="mensaje-cierre" role="status"></p>
+
+            <h3>Días cerrados</h3>
+            <p id="sin-cierres" hidden>No hay días cerrados.</p>
+            <ul id="cierres" class="cierres"></ul>
         </section>
     </main>
 </body>

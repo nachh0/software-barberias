@@ -215,7 +215,9 @@ async function cambiarEstado(turno, estado, boton) {
     boton.disabled = false;
 }
 
-fecha.value = fechaLocal(new Date());
+// Desde los días cerrados se llega con un día elegido
+fecha.value = new URLSearchParams(location.search).get('fecha');
+fecha.value ||= fechaLocal(new Date());
 
 fecha.addEventListener('change', () => {
     mensaje.textContent = '';
