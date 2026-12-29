@@ -23,11 +23,14 @@ const SIN_CAJA = { gastos: 0, propinas: 0, adelantos: 0, a_pagar: 0 };
 const PERSONA = { nombre: 'Ana', apellido: 'Paz' };
 let servidor;
 let base;
+let pedidos = 0;
 
 async function pedir(metodo, ruta, { cookie, datos, cuerpo, tipo } = {}) {
     const respuesta = await fetch(base + ruta, {
         method: metodo,
         headers: {
+            // Cada pedido desde otra conexión: el límite de reservas es por IP
+            'x-forwarded-for': `10.0.${pedidos >> 8}.${pedidos++ & 255}`,
             ...(cookie && { cookie }),
             ...((datos || cuerpo) && { 'Content-Type': tipo || 'application/json' })
         },
