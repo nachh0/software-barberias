@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Servicios</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/api.js" defer></script>
+    <script src="/js/servicios.js" defer></script>
+    <script src="/js/panel.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body>
+    <header>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/servicios.html" aria-current="page">Servicios</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/horarios.html">Horarios</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="panel">
+            <h2 id="titulo-formulario">Agregar servicio</h2>
+
+            <form id="form-servicio">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" required maxlength="100"
+                       placeholder="Corte de pelo">
+
+                <label for="precio">Precio en pesos</label>
+                <input id="precio" type="number" inputmode="decimal" required
+                       min="0" max="9999999999" step="0.01">
+
+                <label for="duracion">Duración en minutos</label>
+                <input id="duracion" type="number" inputmode="numeric" required
+                       min="1" max="720" value="30">
+
+                <button type="submit" id="guardar">Agregar servicio</button>
+                <button type="button" id="cancelar" hidden>Cancelar edición</button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2 id="titulo-lista">Tus servicios</h2>
+            <table class="agenda" aria-labelledby="titulo-lista">
+                <thead>
+                    <tr>
+                        <th>Servicio</th>
+                        <th>Precio</th>
+                        <th>Duración</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="lista"></tbody>
+            </table>
+        </section>
+    </main>
+</body>
+</html>

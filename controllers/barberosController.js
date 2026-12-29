@@ -1,14 +1,62 @@
 const pool = require('../config/db');
 
-// Obtener los barberos: el público solo ve los activos y sin teléfono
+const SERVICIOS = `ARRAY(
+        SELECT servicio_id FROM barbero_servicio
+        WHERE barbero_id = b.id ORDER BY servicio_id
+    ) AS servicios`;
+const TIENE_HORARIO =
+    'EXISTS (SELECT 1 FROM horarios_barberos WHERE barbero_id = b.id)';
+
+const serviciosValidos = (servicios) => servicios === undefined ||
+    (Array.isArray(servicios) && servicios.every(
+        (id) => Number.isInteger(id) && id > 0 && id <= 2147483647
+    ));
+
+// Reemplaza los servicios que realiza; sin lista, no los toca
+async function guardarServicios(db, barberoId, barberiaId, servicios) {
+    if (servicios === undefined) return;
+
+    await db.query(
+        'DELETE FROM barbero_servicio WHERE barbero_id = $1', [barberoId]
+    );
+    const { rowCount } = await db.query(
+        `INSERT INTO barbero_servicio (barbero_id, servicio_id)
+         SELECT $1, id FROM servicios
+         WHERE id = ANY($2::int[]) AND barberia_id = $3`,
+        [barberoId, servicios, barberiaId]
+    );
+
+    // Uno ajeno, o que se eliminó mientras tanto: se deshace todo
+    if (rowCount !== new Set(servicios).size) {
+        throw Object.assign(new Error('Servicio inexistente'), {
+            servicioInexistente: true
+        });
+    }
+}
+
+function responderError(res, error, mensaje) {
+    if (error.servicioInexistente) {
+        return res.status(400).json({
+            error: 'Uno de los servicios ya no existe. Recargá la página.'
+        });
+    }
+
+    console.error(error.message);
+    res.status(500).json({ error: mensaje });
+}
+
+// Obtener los barberos: el público solo ve los que puede reservar, sin teléfono
 exports.obtenerBarberos = async (req, res) => {
     try {
         const resultado = await pool.query(
             req.publico
-                ? `SELECT id, nombre, apellido FROM barberos
-                   WHERE barberia_id = $1 AND activo
+                ? `SELECT id, nombre, apellido, ${SERVICIOS} FROM barberos b
+                   WHERE barberia_id = $1 AND activo AND ${TIENE_HORARIO}
+                     AND EXISTS (SELECT 1 FROM barbero_servicio
+                                 WHERE barbero_id = b.id)
                    ORDER BY nombre, apellido`
-                : `SELECT * FROM barberos WHERE barberia_id = $1
+                : `SELECT b.*, ${SERVICIOS}, ${TIENE_HORARIO} AS tiene_horario
+                   FROM barberos b WHERE barberia_id = $1
                    ORDER BY nombre, apellido`,
             [req.barberia.id]
         );
@@ -24,43 +72,51 @@ exports.obtenerBarberos = async (req, res) => {
 
 // Registrar un barbero
 exports.crearBarbero = async (req, res) => {
-    const { nombre, apellido, telefono } = req.body || {};
+    const { nombre, apellido, telefono, servicios } = req.body || {};
 
     if (
         typeof nombre !== 'string' || !nombre.trim() ||
-        typeof apellido !== 'string' || !apellido.trim()
+        typeof apellido !== 'string' || !apellido.trim() ||
+        !serviciosValidos(servicios)
     ) {
         return res.status(400).json({
-            error: 'El nombre y el apellido son obligatorios'
+            error: 'Revisá el nombre, el apellido y los servicios'
         });
     }
 
     try {
-        const resultado = await pool.query(
-            `INSERT INTO barberos (nombre, apellido, telefono, barberia_id)
-             VALUES ($1, $2, $3, $4)
-             RETURNING *`,
-            [nombre.trim(), apellido.trim(), telefono || null, req.barberia.id]
-        );
-
-        res.status(201).json(resultado.rows[0]);
-    } catch (error) {
-        console.error(error.message);
-        res.status(500).json({
-            error: 'Error al registrar el barbero'
+        const barbero = await pool.enTransaccion(async (db) => {
+            const { rows: [creado] } = await db.query(
+                `INSERT INTO barberos (nombre, apellido, telefono, barberia_id)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING *`,
+                [
+                    nombre.trim(),
+                    apellido.trim(),
+                    telefono || null,
+                    req.barberia.id
+                ]
+            );
+            await guardarServicios(db, creado.id, req.barberia.id, servicios);
+            return creado;
         });
+
+        res.status(201).json(barbero);
+    } catch (error) {
+        responderError(res, error, 'Error al registrar el barbero');
     }
 };
 
 // Modificar un barbero
 exports.actualizarBarbero = async (req, res) => {
     const { id } = req.params;
-    const { nombre, apellido, telefono, activo } = req.body || {};
+    const { nombre, apellido, telefono, activo, servicios } = req.body || {};
 
     if (
         typeof nombre !== 'string' || !nombre.trim() ||
         typeof apellido !== 'string' || !apellido.trim() ||
-        typeof activo !== 'boolean'
+        typeof activo !== 'boolean' ||
+        !serviciosValidos(servicios)
     ) {
         return res.status(400).json({
             error: 'Datos del barbero inválidos'
@@ -68,36 +124,40 @@ exports.actualizarBarbero = async (req, res) => {
     }
 
     try {
-        const resultado = await pool.query(
-            `UPDATE barberos
-             SET nombre = $1,
-                 apellido = $2,
-                 telefono = $3,
-                 activo = $4
-             WHERE id = $5 AND barberia_id = $6
-             RETURNING *`,
-            [
-                nombre.trim(),
-                apellido.trim(),
-                telefono || null,
-                activo,
-                id,
-                req.barberia.id
-            ]
-        );
+        const barbero = await pool.enTransaccion(async (db) => {
+            const { rows: [guardado] } = await db.query(
+                `UPDATE barberos
+                 SET nombre = $1,
+                     apellido = $2,
+                     telefono = $3,
+                     activo = $4
+                 WHERE id = $5 AND barberia_id = $6
+                 RETURNING *`,
+                [
+                    nombre.trim(),
+                    apellido.trim(),
+                    telefono || null,
+                    activo,
+                    id,
+                    req.barberia.id
+                ]
+            );
 
-        if (resultado.rowCount === 0) {
+            if (guardado) {
+                await guardarServicios(db, id, req.barberia.id, servicios);
+            }
+            return guardado;
+        });
+
+        if (!barbero) {
             return res.status(404).json({
                 error: 'Barbero no encontrado'
             });
         }
 
-        res.json(resultado.rows[0]);
+        res.json(barbero);
     } catch (error) {
-        console.error(error.message);
-        res.status(500).json({
-            error: 'Error al modificar el barbero'
-        });
+        responderError(res, error, 'Error al modificar el barbero');
     }
 };
 
@@ -127,4 +187,4 @@ exports.desactivarBarbero = async (req, res) => {
             error: 'Error al desactivar el barbero'
         });
     }
-};
+};

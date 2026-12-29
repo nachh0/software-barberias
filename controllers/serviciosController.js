@@ -7,8 +7,10 @@ function datosValidos({ nombre, precio, duracion }) {
         typeof precio === 'number' &&
         Number.isFinite(precio) &&
         precio >= 0 &&
+        precio < 1e10 && // lo que entra en la columna
         Number.isInteger(duracion) &&
-        duracion > 0;
+        duracion > 0 &&
+        duracion <= 720;
 }
 
 // Listar servicios
@@ -100,11 +102,20 @@ exports.eliminarServicio = async (req, res) => {
     const { id } = req.params;
 
     try {
-        const resultado = await pool.query(
-            `DELETE FROM servicios
-             WHERE id = $1 AND barberia_id = $2 RETURNING id`,
-            [id, req.barberia.id]
-        );
+        // Se quita también a los barberos; con turnos asociados no se borra nada
+        const resultado = await pool.enTransaccion(async (db) => {
+            await db.query(
+                `DELETE FROM barbero_servicio
+                 WHERE servicio_id = (SELECT id FROM servicios
+                     WHERE id = $1 AND barberia_id = $2)`,
+                [id, req.barberia.id]
+            );
+            return db.query(
+                `DELETE FROM servicios
+                 WHERE id = $1 AND barberia_id = $2 RETURNING id`,
+                [id, req.barberia.id]
+            );
+        });
 
         if (resultado.rowCount === 0) {
             return res.status(404).json({
@@ -116,7 +127,8 @@ exports.eliminarServicio = async (req, res) => {
     } catch (error) {
         if (error.code === '23503') {
             return res.status(409).json({
-                error: 'El servicio tiene turnos asociados'
+                error: 'El servicio tiene turnos y no se puede eliminar. ' +
+                    'Para dejar de ofrecerlo, quitáselo a los barberos.'
             });
         }
 
@@ -125,4 +137,4 @@ exports.eliminarServicio = async (req, res) => {
             error: 'Error al eliminar el servicio'
         });
     }
-};
+};

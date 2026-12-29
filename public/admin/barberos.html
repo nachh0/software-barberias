@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Barberos</title>
     <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/api.js" defer></script>
     <script src="/js/barberos.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
@@ -17,13 +18,59 @@
         <nav aria-label="Secciones">
             <a href="/admin/">Turnos</a>
             <a href="/">Clientes</a>
+            <a href="/admin/servicios.html">Servicios</a>
             <a href="/admin/barberos.html" aria-current="page">Barberos</a>
+            <a href="/admin/horarios.html">Horarios</a>
             <a href="/admin/barberia.html">Mi barbería</a>
             <button type="button" id="salir">Cerrar sesión</button>
         </nav>
     </header>
 
     <main>
+        <section class="panel">
+            <h2 id="titulo-formulario">Agregar barbero</h2>
+
+            <form id="form-barbero">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" required maxlength="80">
+
+                <label for="apellido">Apellido</label>
+                <input id="apellido" required maxlength="80">
+
+                <label for="telefono">Teléfono (opcional)</label>
+                <input id="telefono" type="tel" maxlength="30">
+
+                <fieldset>
+                    <legend>Servicios que realiza</legend>
+                    <div id="servicios"></div>
+                    <p id="sin-servicios" hidden>Todavía no hay servicios.
+                       <a href="/admin/servicios.html">Cargá el primero</a>
+                       para poder asignarlo.</p>
+                </fieldset>
+
+                <button type="submit" id="guardar">Agregar barbero</button>
+                <button type="button" id="cancelar" hidden>Cancelar edición</button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2 id="titulo-lista">Tus barberos</h2>
+            <table class="agenda" aria-labelledby="titulo-lista">
+                <thead>
+                    <tr>
+                        <th>Barbero</th>
+                        <th>Teléfono</th>
+                        <th>Servicios</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="lista"></tbody>
+            </table>
+        </section>
+
         <section class="panel">
             <h2>Acceso de los barberos</h2>
             <p>Cada barbero entra con su usuario y ve solo sus turnos. Si ya
@@ -41,10 +88,10 @@
                 <input type="password" id="password" minlength="10"
                        autocomplete="new-password" required>
 
-                <button type="submit" id="guardar">Guardar acceso</button>
+                <button type="submit" id="guardar-acceso">Guardar acceso</button>
             </form>
 
-            <p id="mensaje" role="status"></p>
+            <p id="mensaje-acceso" role="status"></p>
         </section>
     </main>
 </body>

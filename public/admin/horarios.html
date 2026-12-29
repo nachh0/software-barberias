@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Horarios</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/api.js" defer></script>
+    <script src="/js/horarios.js" defer></script>
+    <script src="/js/panel.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body>
+    <header>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/servicios.html">Servicios</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/horarios.html" aria-current="page">Horarios</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="panel">
+            <h2>Horario semanal</h2>
+            <p>Marcá los días que atiende cada barbero. Si corta al mediodía,
+               agregá un segundo horario. Los turnos ya reservados no cambian.</p>
+
+            <p id="sin-barberos" hidden>Todavía no hay barberos activos.
+               <a href="/admin/barberos.html">Agregá uno</a> para cargar su
+               horario.</p>
+
+            <form id="form-horarios" hidden>
+                <label for="barbero">Barbero</label>
+                <select id="barbero"></select>
+
+                <div id="dias"></div>
+
+                <label class="opcion">
+                    <input type="checkbox" id="todos">
+                    Usar este mismo horario para todos los barberos activos
+                </label>
+
+                <button type="submit" id="guardar">Guardar horario</button>
+            </form>
+
+            <p id="mensaje" role="status"></p>
+        </section>
+    </main>
+</body>
+</html>

@@ -28,6 +28,34 @@ async function cargar() {
     const link = `${location.origin}/reservas/${barberia.slug}`;
     el('link-reservas').href = link;
     el('link-reservas').textContent = link;
+
+    if (barberia.activa) await mostrarFaltante();
+}
+
+// Una barbería nueva no recibe reservas hasta cargar estos tres datos
+async function mostrarFaltante() {
+    const barberos = (await enviar('/api/barberos', 'GET'))
+        .filter((b) => b.activo);
+    const servicios = await enviar('/api/servicios', 'GET');
+    let paso;
+
+    if (servicios.length === 0) {
+        paso = ['servicios', 'cargá tus servicios'];
+    } else if (!barberos.some((b) => b.servicios.length > 0)) {
+        paso = ['barberos', 'agregá un barbero con los servicios que realiza'];
+    } else if (!barberos.some((b) => b.servicios.length && b.tiene_horario)) {
+        paso = ['horarios', 'cargá el horario de tus barberos'];
+    }
+
+    el('falta').hidden = !paso;
+    if (!paso) return;
+
+    const enlace = document.createElement('a');
+    enlace.href = `/admin/${paso[0]}.html`;
+    enlace.textContent = paso[1];
+    el('falta').replaceChildren(
+        'Todavía no podés recibir reservas. Para seguir, ', enlace, '.'
+    );
 }
 
 function alEnviar(idFormulario, idMensaje, tarea) {

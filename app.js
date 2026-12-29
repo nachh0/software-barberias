@@ -6,6 +6,7 @@ const pool = require('./config/db');
 const migrar = require('./database/migrar');
 const clientesRoutes = require('./routes/clientes');
 const barberosRoutes = require('./routes/barberos');
+const horariosRoutes = require('./routes/horarios');
 const serviciosRoutes = require('./routes/servicios');
 const turnosRoutes = require('./routes/turnos');
 const session = require('express-session');
@@ -73,6 +74,7 @@ app.get('/api/estado', async (req, res) => {
 
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/barberos', barberosRoutes);
+app.use('/api/horarios', horariosRoutes);
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/turnos', turnosRoutes);
 app.use('/api/auth', authRoutes);
