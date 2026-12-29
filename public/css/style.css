@@ -287,7 +287,60 @@ fieldset {
     background: #eee;
 }
 
+.servicio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.servicio .opcion {
+    flex: 1;
+}
+
+.servicio > input {
+    width: 110px;
+}
+
+.totales {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.totales dt {
+    color: #555;
+}
+
+.totales dd {
+    margin: 4px 0 0;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.aviso {
+    padding: 12px;
+    background: #fbf3e4;
+    border-radius: 6px;
+}
+
+@media (min-width: 701px) {
+    .cifras th:not(:first-child),
+    .cifras td:not(:first-child) {
+        text-align: right;
+    }
+}
+
 @media (max-width: 700px) {
+    .cifras td[data-titulo] {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .cifras td[data-titulo]::before {
+        content: attr(data-titulo);
+    }
+
     .dia {
         grid-template-columns: 1fr;
     }

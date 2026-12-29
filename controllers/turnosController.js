@@ -53,6 +53,7 @@ function fechaValida(fecha) {
     const dia = new Date(`${fecha}T00:00:00Z`);
     return !isNaN(dia) && dia.toISOString().startsWith(fecha);
 }
+exports.fechaValida = fechaValida;
 
 // Obtener los horarios libres
 exports.obtenerDisponibles = async (req, res) => {
@@ -358,19 +359,34 @@ const CAMBIOS = new Map([
     ['cancelado', ['pendiente', 'confirmado']]
 ]);
 
+// Al completar, el turno guarda su precio y su comisión para el balance.
+// Con `deshacer`, uno completado vuelve a confirmado y los pierde; se pide
+// aparte para que "Confirmar" en una agenda desactualizada no lo deshaga
 exports.cambiarEstado = async (req, res) => {
     const { id } = req.params;
-    const { estado } = req.body || {};
+    const { estado, deshacer } = req.body || {};
+    const desde = deshacer === true
+        ? estado === 'confirmado' && ['completado']
+        : CAMBIOS.get(estado);
 
-    if (!/^\d{1,9}$/.test(id) || !CAMBIOS.has(estado)) {
+    if (!/^\d{1,9}$/.test(id) || !desde) {
         return res.status(400).json({ error: 'El cambio no es válido' });
     }
 
     try {
         const { rowCount } = await pool.query(
-            `UPDATE turnos SET estado = $1
-             WHERE id = $2 AND estado = ANY($3) AND barberia_id = $4`,
-            [estado, id, CAMBIOS.get(estado), req.barberia.id]
+            `UPDATE turnos t
+             SET estado = $1::varchar,
+                 precio = CASE WHEN $1 = 'completado' THEN s.precio END,
+                 comision = CASE WHEN $1 = 'completado' THEN COALESCE(
+                     (SELECT bs.comision FROM barbero_servicio bs
+                      WHERE bs.barbero_id = b.id AND bs.servicio_id = s.id),
+                     b.comision
+                 ) END
+             FROM servicios s, barberos b
+             WHERE s.id = t.servicio_id AND b.id = t.barbero_id
+               AND t.id = $2 AND t.estado = ANY($3) AND t.barberia_id = $4`,
+            [estado, id, desde, req.barberia.id]
         );
 
         if (rowCount === 0) {

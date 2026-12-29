@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbería | Balance</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/api.js" defer></script>
+    <script src="/js/balance.js" defer></script>
+    <script src="/js/panel.js" defer></script>
+    <script src="/js/salir.js" defer></script>
+</head>
+<body>
+    <header>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <p>Panel de gestión</p>
+        <nav aria-label="Secciones">
+            <a href="/admin/">Turnos</a>
+            <a href="/">Clientes</a>
+            <a href="/admin/servicios.html">Servicios</a>
+            <a href="/admin/barberos.html">Barberos</a>
+            <a href="/admin/horarios.html">Horarios</a>
+            <a href="/admin/balance.html" aria-current="page">Balance</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
+            <button type="button" id="salir">Cerrar sesión</button>
+        </nav>
+    </header>
+
+    <main>
+        <p>Suma los turnos completados, en el día en que fue el turno.</p>
+        <p id="mensaje" role="status"></p>
+
+        <section class="panel">
+            <h2>Balance del día</h2>
+            <label for="fecha">Día</label>
+            <input type="date" id="fecha" required>
+            <div id="balance-dia" aria-live="polite"></div>
+        </section>
+
+        <section class="panel">
+            <h2>Balance del mes</h2>
+            <label for="mes">Mes</label>
+            <select id="mes"></select>
+            <div id="balance-mes" aria-live="polite"></div>
+        </section>
+    </main>
+</body>
+</html>

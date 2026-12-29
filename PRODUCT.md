@@ -34,15 +34,18 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos.
+- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero y balance diario y mensual del dueño.
 - **Varias barberías:** cada una con sus datos separados, nombre, logo y link de reservas. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
-- **Sin construir:** cancelación por el cliente, código QR, comisiones, balance y carga de días libres o feriados.
+- **Sin construir:** código QR y carga de días libres o feriados.
 
 Reglas del producto:
 
 - Estados de un turno: pendiente, confirmado, completado, cancelado.
 - Un servicio tiene nombre, precio y duración en minutos.
 - Los barberos se desactivan, no se borran, para conservar su historial.
+- El balance suma los turnos completados, en la fecha del turno. No incluye gastos.
+- La comisión es un porcentaje general por barbero, que el dueño puede cambiar para cada servicio que realiza. Al completar un turno se guardan su precio y su porcentaje: cambiarlos después no modifica balances anteriores.
+- El dueño puede deshacer un turno completado: vuelve a confirmado y sale del balance. Al completarlo de nuevo toma el precio y el porcentaje de ese momento.
 - No se puede eliminar un cliente ni un servicio con turnos asociados.
 - El público solo ve barberos activos, con algún servicio y con horario cargado.
 - Los intervalos de atención de un mismo día no pueden superponerse.
