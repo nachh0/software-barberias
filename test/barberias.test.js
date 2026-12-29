@@ -19,6 +19,7 @@ const { hashear } = require('../utils/password');
 const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
 const PASSWORD = 'clave-de-prueba';
 const LUNES = '2030-01-07';
+const SIN_CAJA = { gastos: 0, propinas: 0, adelantos: 0, a_pagar: 0 };
 const PERSONA = { nombre: 'Ana', apellido: 'Paz' };
 let servidor;
 let base;
@@ -138,7 +139,8 @@ test('el dueño anterior conserva su acceso y sus datos', async () => {
     // Lo completado antes de las comisiones entra con el precio del servicio
     const { datos: { total } } =
         await pedir('GET', '/api/balance?mes=2020-01', { cookie });
-    assert.deepEqual(total, { turnos: 1, cobrado: 1, comisiones: 0, barberia: 1 });
+    assert.deepEqual(total,
+        { ...SIN_CAJA, turnos: 1, cobrado: 1, comisiones: 0, barberia: 1 });
 });
 
 test('la clave es obligatoria y sirve una sola vez', async () => {
@@ -339,8 +341,8 @@ test('comisiones y balance', async () => {
             { cookie: a.cookie })).estado, 400);
     }
     assert.deepEqual(await ver(`fecha=${LUNES}`), {
-        total: { turnos: 0, cobrado: 0, comisiones: 0, barberia: 0 },
-        barberos: [], dias: [], sin_completar: []
+        total: { ...SIN_CAJA, turnos: 0, cobrado: 0, comisiones: 0, barberia: 0 },
+        barberos: [], dias: [], medios: [], movimientos: [], sin_completar: []
     });
 
     // Sin porcentaje avisa; el primero que se carga vale para lo ya completado
@@ -349,7 +351,10 @@ test('comisiones y balance', async () => {
     assert.equal((await ver(`fecha=${LUNES}`)).barberos[0].falta_comision, true);
     assert.equal(await comision(50, b.cookie), 404);
     assert.equal(await comision(33.33), 200);
-    const uno = { turnos: 1, cobrado: 99.99, comisiones: 33.33, barberia: 66.66 };
+    const uno = {
+        ...SIN_CAJA, turnos: 1, cobrado: 99.99, comisiones: 33.33,
+        barberia: 66.66, a_pagar: 33.33
+    };
     assert.deepEqual((await ver(`fecha=${LUNES}`)).barberos,
         [{ barbero: 'Ana Paz', falta_comision: false, ...uno }]);
 
@@ -359,7 +364,10 @@ test('comisiones y balance', async () => {
     assert.equal(await comision(50), 200);
     assert.deepEqual((await ver(`fecha=${LUNES}`)).total, uno);
     await completar('09:30');
-    const dos = { turnos: 2, cobrado: 299.99, comisiones: 133.33, barberia: 166.66 };
+    const dos = {
+        ...SIN_CAJA, turnos: 2, cobrado: 299.99, comisiones: 133.33,
+        barberia: 166.66, a_pagar: 133.33
+    };
     assert.deepEqual((await ver(`fecha=${LUNES}`)).total, dos);
 
     // El mes suma sus días y nada de los meses vecinos
@@ -382,6 +390,91 @@ test('comisiones y balance', async () => {
         [a.barbero.id]);
     assert.deepEqual((await ver('mes=2020-01')).sin_completar, []);
     assert.equal((await ver('mes=2030-01')).total.turnos, 0);
+});
+
+test('caja: medio de pago, propinas, gastos y adelantos', async () => {
+    const a = await armar('xa');
+    const b = await armar('xb');
+    const ver = async (filtro = `fecha=${LUNES}`, cookie = a.cookie) =>
+        (await pedir('GET', `/api/balance?${filtro}`, { cookie })).datos;
+    const cargar = (datos, cookie = a.cookie) => pedir('POST',
+        '/api/balance/movimientos', {
+            cookie,
+            datos: {
+                tipo: 'gasto', fecha: LUNES, monto: 5.5, detalle: 'Toallas',
+                medio_pago: 'efectivo', ...datos
+            }
+        });
+
+    await pedir('PUT', `/api/barberos/${a.barbero.id}`, {
+        cookie: a.cookie, datos: { ...PERSONA, activo: true, comision: 40 }
+    });
+    await reservar(a.slug, a);
+    const agenda = async () => (await pedir('GET', `/api/turnos?fecha=${LUNES}`,
+        { cookie: a.cookie })).datos[0];
+    const { id } = await agenda();
+    const cambiar = async (datos) => (await pedir('PATCH',
+        `/api/turnos/${id}/estado`, { cookie: a.cookie, datos })).estado;
+    const cobro = { estado: 'completado', medio_pago: 'debito', propina: 3 };
+
+    await cambiar({ estado: 'confirmado' });
+    for (const malo of [
+        { medio_pago: 'cheque' }, { propina: -1 }, { propina: '3' }, { propina: null }
+    ]) {
+        assert.equal(await cambiar({ ...cobro, ...malo }), 400);
+    }
+    assert.equal(await cambiar(cobro), 200);
+    const cobrado = await agenda();
+    assert.deepEqual([cobrado.medio_pago, cobrado.propina], ['debito', 3]);
+
+    for (const malo of [
+        { tipo: 'otro' }, { fecha: '2030-02-31' }, { monto: 0 }, { monto: '5' },
+        { monto: 1e10 }, { medio_pago: undefined }, { detalle: ' ' },
+        { tipo: 'adelanto' }, { tipo: 'adelanto', barbero_id: b.barbero.id }
+    ]) {
+        assert.equal((await cargar(malo)).estado, 400, JSON.stringify(malo));
+    }
+    const { datos: gasto } = await cargar();
+    assert.equal((await cargar({
+        tipo: 'adelanto', monto: 2, detalle: '', barbero_id: a.barbero.id
+    })).estado, 201);
+    await cargar({ fecha: '2030-01-31', monto: 1 });
+    await cargar({ fecha: '2030-02-01', monto: 100 });
+
+    // La propina y el adelanto no cambian lo que queda para la barbería
+    const dia = await ver();
+    const barbero = {
+        turnos: 1, cobrado: 10, comisiones: 4, gastos: 0, barberia: 6,
+        propinas: 3, adelantos: 2, a_pagar: 5
+    };
+    assert.deepEqual(dia.total, { ...barbero, gastos: 5.5, barberia: 0.5 });
+    assert.deepEqual(dia.barberos,
+        [{ barbero: 'Ana Paz', falta_comision: false, ...barbero }]);
+    assert.deepEqual(dia.medios, [
+        { medio: 'debito', entro: 13, salio: 0, saldo: 13 },
+        { medio: 'efectivo', entro: 0, salio: 7.5, saldo: -7.5 }
+    ]);
+    assert.deepEqual(dia.movimientos.map((m) => [m.tipo, m.monto, m.barbero]),
+        [['gasto', 5.5, null], ['adelanto', 2, 'Ana Paz']]);
+
+    const mes = await ver('mes=2030-01');
+    assert.equal(mes.total.gastos, 6.5);
+    assert.deepEqual(mes.dias.map((d) => [d.fecha, d.barberia]),
+        [[LUNES, 0.5], ['2030-01-31', -1]]);
+
+    // Nadie ve ni borra lo de otra barbería
+    assert.deepEqual((await ver('mes=2030-01', b.cookie)).movimientos, []);
+    const borrar = async (cookie) => (await pedir('DELETE',
+        `/api/balance/movimientos/${gasto.id}`, { cookie })).estado;
+    assert.equal(await borrar(b.cookie), 404);
+    assert.equal(await borrar(a.cookie), 200);
+    assert.equal((await ver()).total.barberia, 6);
+
+    // Deshacer quita también la propina y el medio de pago
+    assert.equal(await cambiar({ estado: 'confirmado', deshacer: true }), 200);
+    const deshecho = await agenda();
+    assert.deepEqual([deshecho.medio_pago, deshecho.propina], [null, 0]);
+    assert.equal((await ver()).total.propinas, 0);
 });
 
 test('comisión propia de un servicio', async () => {

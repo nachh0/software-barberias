@@ -6,6 +6,7 @@
     <title>Barbería | Balance</title>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/api.js" defer></script>
+    <script src="/js/dinero.js" defer></script>
     <script src="/js/balance.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
@@ -28,8 +29,38 @@
     </header>
 
     <main>
-        <p>Suma los turnos completados, en el día en que fue el turno.</p>
+        <p>Suma los turnos completados, en el día en que fue el turno, y descuenta los gastos.</p>
         <p id="mensaje" role="status"></p>
+
+        <details class="panel" id="nuevo">
+            <summary>Cargar gasto o adelanto</summary>
+            <form id="form-movimiento">
+                <label for="mov-tipo">Qué querés cargar</label>
+                <select id="mov-tipo">
+                    <option value="gasto">Gasto de la barbería</option>
+                    <option value="adelanto">Adelanto a un barbero</option>
+                </select>
+
+                <label for="mov-barbero" id="etiqueta-barbero" hidden>Barbero</label>
+                <select id="mov-barbero" hidden></select>
+
+                <label for="mov-detalle" id="etiqueta-detalle"></label>
+                <input type="text" id="mov-detalle" maxlength="200" autocomplete="off">
+
+                <label for="mov-monto">Monto</label>
+                <input type="number" id="mov-monto" min="0.01" step="0.01"
+                       inputmode="decimal" autocomplete="off" required>
+
+                <label for="mov-medio">Medio de pago</label>
+                <select id="mov-medio" required></select>
+
+                <label for="mov-fecha">Día</label>
+                <input type="date" id="mov-fecha" required>
+
+                <button type="submit">Guardar</button>
+            </form>
+            <p id="mensaje-movimiento" role="status"></p>
+        </details>
 
         <section class="panel">
             <h2>Balance del día</h2>

@@ -1,8 +1,10 @@
 const mensaje = document.getElementById('mensaje');
 const fecha = document.getElementById('fecha');
 const semana = document.getElementById('semana');
+const cobro = document.getElementById('cobro');
 const soloLectura = 'soloLectura' in document.body.dataset;
 const mostrado = {};
+let turnoACobrar;
 
 const ACCIONES = {
     pendiente: [['Confirmar', 'confirmado'], ['Cancelar', 'cancelado']],
@@ -122,9 +124,16 @@ function agregarTurnos(tabla, turnos, conFecha) {
 
         fila.insertCell().textContent = turno.servicio;
         fila.insertCell().textContent = turno.barbero;
-        fila.insertCell().textContent = turno.estado;
+        const celdaEstado = fila.insertCell();
+        celdaEstado.textContent = turno.estado;
 
         if (soloLectura) continue;
+
+        if (turno.estado === 'completado') {
+            celdaEstado.append(...detalleCobro(turno).flatMap(
+                (texto) => [document.createElement('br'), texto]
+            ));
+        }
 
         const acciones = fila.insertCell();
 
@@ -142,10 +151,28 @@ function agregarTurnos(tabla, turnos, conFecha) {
                 'aria-label', `${texto} turno de ${turno.cliente}, ${turno.hora}`
             );
             if (estado === 'cancelado') boton.className = 'eliminar';
-            boton.onclick = () => cambiarEstado(turno, estado, boton);
+            boton.onclick = () => estado === 'completado'
+                ? abrirCobro(turno) : cambiarEstado(turno, estado, boton);
             acciones.append(boton);
         }
     }
+}
+
+function detalleCobro({ medio_pago: medio, propina }) {
+    return [
+        medio && MEDIOS[medio],
+        propina > 0 && `Propina: ${pesos.format(propina)}`
+    ].filter(Boolean);
+}
+
+// Al completar se pregunta cómo pagó y si dejó propina
+function abrirCobro(turno) {
+    turnoACobrar = turno;
+    document.getElementById('form-cobro').reset();
+    document.getElementById('detalle-cobro').textContent =
+        `${turno.cliente}, ${turno.hora}. ${turno.servicio} con ` +
+        `${turno.barbero}: ${pesos.format(turno.precio)}.`;
+    cobro.showModal();
 }
 
 async function cargar() {
@@ -183,7 +210,7 @@ function avisar(turno) {
     window.open(turno.whatsapp, '_blank', 'noopener');
 }
 
-async function cambiarEstado(turno, estado, boton) {
+async function cambiarEstado(turno, estado, boton, datosCobro) {
     const deshacer = turno.estado === 'completado';
 
     if (
@@ -199,7 +226,7 @@ async function cambiarEstado(turno, estado, boton) {
         const datos = await consultar(`/api/turnos/${turno.id}/estado`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ estado, deshacer })
+            body: JSON.stringify({ estado, deshacer, ...datosCobro })
         });
         mensaje.textContent = deshacer
             ? `El turno de ${turno.cliente}, ${turno.hora}, volvió a ` +
@@ -213,6 +240,21 @@ async function cambiarEstado(turno, estado, boton) {
 
     await cargar();
     boton.disabled = false;
+}
+
+if (cobro) {
+    const medio = document.getElementById('cobro-medio');
+    const propina = document.getElementById('cobro-propina');
+    llenarMedios(medio);
+
+    document.getElementById('cerrar-cobro').onclick = () => cobro.close();
+    document.getElementById('form-cobro').addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        cobro.close();
+        cambiarEstado(turnoACobrar, 'completado', evento.submitter, {
+            medio_pago: medio.value, propina: Number(propina.value)
+        });
+    });
 }
 
 fecha.value = fechaLocal(new Date());

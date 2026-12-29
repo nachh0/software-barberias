@@ -34,7 +34,7 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; agenda del dueño para confirmar, completar y cancelar turnos, con el día elegido y los próximos 7 días; carga de turnos por el dueño, para quien llama o llega al local; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero y balance diario y mensual del dueño.
+- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; agenda del dueño para confirmar, completar y cancelar turnos, con el día elegido y los próximos 7 días; carga de turnos por el dueño, para quien llama o llega al local; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero; caja del dueño con balance diario y mensual, medio de pago, propinas, gastos y adelantos a barberos.
 - **Varias barberías:** cada una con sus datos separados, nombre, logo, link de reservas y código QR para imprimir. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
 - **Sin construir:** carga de días libres o feriados.
 
@@ -43,9 +43,12 @@ Reglas del producto:
 - Estados de un turno: pendiente, confirmado, completado, cancelado.
 - Un servicio tiene nombre, precio y duración en minutos.
 - Los barberos se desactivan, no se borran, para conservar su historial.
-- El balance suma los turnos completados, en la fecha del turno. No incluye gastos.
+- El balance suma los turnos completados, en la fecha del turno. Queda para la barbería: lo cobrado menos comisiones y gastos.
+- Al completar un turno se elige cómo pagó el cliente (un solo medio) y, si dejó, la propina. Los completados antes de esto figuran «Sin indicar».
+- La propina es del barbero: no paga comisión ni suma en lo que queda para la barbería.
+- El adelanto se descuenta de lo que se le debe al barbero (comisión más propinas) en el mes de su fecha, y no cambia lo que queda para la barbería. Si supera lo que se le debe, la diferencia no pasa sola al mes siguiente.
 - La comisión es un porcentaje general por barbero, que el dueño puede cambiar para cada servicio que realiza. Al completar un turno se guardan su precio y su porcentaje: cambiarlos después no modifica balances anteriores.
-- El dueño puede deshacer un turno completado: vuelve a confirmado y sale del balance. Al completarlo de nuevo toma el precio y el porcentaje de ese momento.
+- El dueño puede deshacer un turno completado: vuelve a confirmado y sale del balance. Al completarlo de nuevo toma el precio y el porcentaje de ese momento, y se vuelve a pedir el medio de pago y la propina.
 - No se puede eliminar un cliente ni un servicio con turnos asociados.
 - El público solo ve barberos activos, con algún servicio y con horario cargado.
 - Los intervalos de atención de un mismo día no pueden superponerse.

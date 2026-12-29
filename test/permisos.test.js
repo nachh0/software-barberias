@@ -46,7 +46,8 @@ test('permisos de la API', async (t) => {
         ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
         ['PATCH', '/turnos/1/estado'], ['POST', '/turnos/panel'],
         ['GET', '/horarios'], ['PUT', '/horarios'],
-        ['GET', '/balance']
+        ['GET', '/balance'], ['POST', '/balance/movimientos'],
+        ['DELETE', '/balance/movimientos/1']
     ];
 
     for (const [metodo, ruta] of privadas) {
