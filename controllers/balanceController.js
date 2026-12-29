@@ -1,28 +1,68 @@
 const pool = require('../config/db');
 const { fechaValida } = require('./turnosController');
 
-// Cobrado y comisiones de los turnos completados, según el día del turno.
-// Una sola consulta da el total, cada barbero y cada día: siempre coinciden.
+// Turnos completados, según el día del turno, más gastos y adelantos.
+// Una sola consulta da el total y cada barbero, día y medio de pago:
+// siempre coinciden.
+// La propina es del barbero: no suma en lo cobrado ni en lo que queda para
+// la barbería. El adelanto es parte de lo que se le debe al barbero: baja lo
+// que falta pagarle, no la ganancia.
 const SQL_BALANCE = `
-    SELECT GROUPING(t.barbero_id) = 0 AS es_barbero,
-           GROUPING(t.fecha_hora::date) = 0 AS es_dia,
-           to_char(t.fecha_hora::date, 'YYYY-MM-DD') AS fecha,
+    WITH hechos AS (
+        SELECT barbero_id, fecha_hora::date AS dia, medio_pago, 1 AS turnos,
+               precio AS cobrado,
+               COALESCE(ROUND(precio * comision / 100, 2), 0) AS comision,
+               propina, 0 AS gasto, 0 AS adelanto,
+               comision IS NULL AS falta_comision
+        FROM turnos
+        WHERE barberia_id = $1 AND estado = 'completado'
+          AND fecha_hora >= $2::date
+          AND fecha_hora < $2::date + $3::interval
+        UNION ALL
+        SELECT barbero_id, fecha, medio_pago, 0, 0, 0, 0,
+               CASE WHEN tipo = 'gasto' THEN monto ELSE 0 END,
+               CASE WHEN tipo = 'adelanto' THEN monto ELSE 0 END,
+               FALSE
+        FROM movimientos
+        WHERE barberia_id = $1
+          AND fecha >= $2::date AND fecha < $2::date + $3::interval
+    )
+    SELECT CASE WHEN GROUPING(h.barbero_id) = 0 THEN 'barbero'
+                WHEN GROUPING(h.dia) = 0 THEN 'dia'
+                WHEN GROUPING(h.medio_pago) = 0 THEN 'medio'
+                ELSE 'total' END AS grupo,
+           h.barbero_id,
+           to_char(h.dia, 'YYYY-MM-DD') AS fecha,
+           h.medio_pago AS medio,
            MIN(TRIM(b.nombre || ' ' || b.apellido)) AS barbero,
-           COUNT(*)::int AS turnos,
-           COALESCE(SUM(t.precio), 0)::float8 AS cobrado,
-           COALESCE(SUM(ROUND(t.precio * t.comision / 100, 2)), 0)::float8
-               AS comisiones,
-           (COALESCE(SUM(t.precio), 0)
-               - COALESCE(SUM(ROUND(t.precio * t.comision / 100, 2)), 0)
-           )::float8 AS barberia,
-           COALESCE(BOOL_OR(t.comision IS NULL), FALSE) AS falta_comision
-    FROM turnos t
-    JOIN barberos b ON b.id = t.barbero_id
-    WHERE t.barberia_id = $1 AND t.estado = 'completado'
-      AND t.fecha_hora >= $2::date
-      AND t.fecha_hora < $2::date + $3::interval
-    GROUP BY GROUPING SETS ((), (t.barbero_id), (t.fecha_hora::date))
-    ORDER BY fecha, barbero, t.barbero_id
+           COALESCE(SUM(turnos), 0)::int AS turnos,
+           COALESCE(SUM(cobrado), 0)::float8 AS cobrado,
+           COALESCE(SUM(h.comision), 0)::float8 AS comisiones,
+           COALESCE(SUM(gasto), 0)::float8 AS gastos,
+           COALESCE(SUM(cobrado - h.comision - gasto), 0)::float8 AS barberia,
+           COALESCE(SUM(propina), 0)::float8 AS propinas,
+           COALESCE(SUM(adelanto), 0)::float8 AS adelantos,
+           COALESCE(SUM(h.comision + propina - adelanto), 0)::float8 AS a_pagar,
+           COALESCE(SUM(cobrado + propina), 0)::float8 AS entro,
+           COALESCE(SUM(gasto + adelanto), 0)::float8 AS salio,
+           COALESCE(SUM(cobrado + propina - gasto - adelanto), 0)::float8
+               AS saldo,
+           COALESCE(BOOL_OR(falta_comision), FALSE) AS falta_comision
+    FROM hechos h
+    LEFT JOIN barberos b ON b.id = h.barbero_id
+    GROUP BY GROUPING SETS ((), (h.barbero_id), (h.dia), (h.medio_pago))
+    ORDER BY fecha, barbero, h.barbero_id, medio
+`;
+
+const SQL_MOVIMIENTOS = `
+    SELECT m.id, m.tipo, to_char(m.fecha, 'YYYY-MM-DD') AS fecha,
+           m.monto::float8 AS monto, m.medio_pago AS medio, m.detalle,
+           TRIM(b.nombre || ' ' || b.apellido) AS barbero
+    FROM movimientos m
+    LEFT JOIN barberos b ON b.id = m.barbero_id
+    WHERE m.barberia_id = $1
+      AND m.fecha >= $2::date AND m.fecha < $2::date + $3::interval
+    ORDER BY m.fecha, m.id
 `;
 
 // Día de cada turno que ya pasó y nadie completó ni canceló: no suman
@@ -49,22 +89,35 @@ exports.obtenerBalance = async (req, res) => {
     ];
 
     try {
-        const [{ rows }, { rows: sinCompletar }] = await Promise.all([
-            pool.query(SQL_BALANCE, periodo),
-            pool.query(SQL_SIN_COMPLETAR, periodo)
-        ]);
-        const cifras = ({ turnos, cobrado, comisiones, barberia }) =>
-            ({ turnos, cobrado, comisiones, barberia });
+        const [{ rows }, { rows: movimientos }, { rows: sinCompletar }] =
+            await Promise.all([
+                pool.query(SQL_BALANCE, periodo),
+                pool.query(SQL_MOVIMIENTOS, periodo),
+                pool.query(SQL_SIN_COMPLETAR, periodo)
+            ]);
+        const grupo = (nombre) => rows.filter((f) => f.grupo === nombre);
+        const cifras = ({
+            turnos, cobrado, comisiones, gastos, barberia, propinas,
+            adelantos, a_pagar
+        }) => ({
+            turnos, cobrado, comisiones, gastos, barberia, propinas,
+            adelantos, a_pagar
+        });
 
         res.json({
-            total: cifras(rows.find((f) => !f.es_barbero && !f.es_dia)),
-            barberos: rows.filter((f) => f.es_barbero).map((f) => ({
-                barbero: f.barbero,
-                falta_comision: f.falta_comision,
-                ...cifras(f)
-            })),
-            dias: rows.filter((f) => f.es_dia)
-                .map((f) => ({ fecha: f.fecha, ...cifras(f) })),
+            total: cifras(grupo('total')[0]),
+            // Los gastos no son de ningún barbero
+            barberos: grupo('barbero').filter((f) => f.barbero_id !== null)
+                .map((f) => ({
+                    barbero: f.barbero,
+                    falta_comision: f.falta_comision,
+                    ...cifras(f)
+                })),
+            dias: grupo('dia').map((f) => ({ fecha: f.fecha, ...cifras(f) })),
+            // Sin medio: turnos completados antes de que se guardara
+            medios: grupo('medio').map(({ medio, entro, salio, saldo }) =>
+                ({ medio, entro, salio, saldo })),
+            movimientos,
             sin_completar: sinCompletar.map((f) => f.fecha)
         });
     } catch (error) {

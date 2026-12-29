@@ -2,6 +2,7 @@ const pool = require('../config/db');
 const {
     enlaceConfirmacion, enlaceRecordatorio, mismoCelular
 } = require('../utils/whatsapp');
+const { medioValido, montoValido } = require('../utils/caja');
 
 // Horarios libres de un barbero para un servicio y un día.
 // shortcut: zona horaria fija de Argentina, cambiar al sumar barberías de otro país
@@ -343,6 +344,8 @@ exports.listarTurnos = async (req, res) => {
                     TRIM(c.nombre || ' ' || c.apellido) AS cliente,
                     c.telefono,
                     s.nombre AS servicio,
+                    COALESCE(t.precio, s.precio)::float8 AS precio,
+                    t.medio_pago, t.propina::float8 AS propina,
                     TRIM(b.nombre || ' ' || b.apellido) AS barbero
              FROM turnos t
              JOIN clientes c ON c.id = t.cliente_id
@@ -390,18 +393,28 @@ const CAMBIOS = new Map([
     ['cancelado', ['pendiente', 'confirmado']]
 ]);
 
-// Al completar, el turno guarda su precio y su comisión para el balance.
+// Al completar, el turno guarda su precio, su comisión, el medio de pago y la
+// propina para el balance.
 // Con `deshacer`, uno completado vuelve a confirmado y los pierde; se pide
 // aparte para que "Confirmar" en una agenda desactualizada no lo deshaga
 exports.cambiarEstado = async (req, res) => {
     const { id } = req.params;
-    const { estado, deshacer } = req.body || {};
+    const { estado, deshacer, medio_pago, propina = 0 } = req.body || {};
+    const completa = estado === 'completado';
     const desde = deshacer === true
         ? estado === 'confirmado' && ['completado']
         : CAMBIOS.get(estado);
 
     if (!/^\d{1,9}$/.test(id) || !desde) {
         return res.status(400).json({ error: 'El cambio no es válido' });
+    }
+
+    if (completa && medio_pago !== undefined && !medioValido(medio_pago)) {
+        return res.status(400).json({ error: 'Elegí el medio de pago' });
+    }
+
+    if (completa && !montoValido(propina, 0)) {
+        return res.status(400).json({ error: 'Revisá la propina' });
     }
 
     try {
@@ -413,11 +426,16 @@ exports.cambiarEstado = async (req, res) => {
                      (SELECT bs.comision FROM barbero_servicio bs
                       WHERE bs.barbero_id = b.id AND bs.servicio_id = s.id),
                      b.comision
-                 ) END
+                 ) END,
+                 medio_pago = $5,
+                 propina = $6
              FROM servicios s, barberos b
              WHERE s.id = t.servicio_id AND b.id = t.barbero_id
                AND t.id = $2 AND t.estado = ANY($3) AND t.barberia_id = $4`,
-            [estado, id, desde, req.barberia.id]
+            [
+                estado, id, desde, req.barberia.id,
+                completa ? medio_pago ?? null : null, completa ? propina : 0
+            ]
         );
 
         if (rowCount === 0) {
