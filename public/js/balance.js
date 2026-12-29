@@ -4,7 +4,8 @@ const BARBEROS = [
     ['Cobrado', plata('cobrado')],
     ['Comisión', plata('comisiones')],
     ['Propinas', plata('propinas')],
-    ['Adelantos', plata('adelantos')],
+    ['Saldo anterior', plata('anterior')],
+    ['Adelantos y pagos', plata('pagado')],
     ['Falta pagarle', plata('a_pagar')]
 ];
 const DIAS = [
@@ -19,8 +20,9 @@ const PAGOS = [
     ['Salió', plata('salio')],
     ['Diferencia', plata('saldo')]
 ];
+const TIPOS = { gasto: 'Gasto', adelanto: 'Adelanto', pago: 'Pago' };
 const MOVIMIENTOS = [
-    ['Tipo', (fila) => fila.tipo === 'gasto' ? 'Gasto' : 'Adelanto'],
+    ['Tipo', (fila) => TIPOS[fila.tipo]],
     ['Detalle', (fila) =>
         [fila.barbero, fila.detalle].filter(Boolean).join(': ')],
     ['Medio de pago', (fila) => MEDIOS[fila.medio]],
@@ -142,13 +144,15 @@ async function cargar(campo, parametro, destino, conDias) {
         }
 
         agregar('Por barbero',
-            'Falta pagarle: comisión más propinas, menos adelantos.',
+            'Falta pagarle: comisión, propinas y saldo anterior, menos ' +
+                'adelantos y pagos. Si es negativo, le pagaste de más y se ' +
+                'descuenta de lo que gane después.',
             'Barbero', BARBEROS, balance.barberos, (fila) => fila.barbero);
         agregar('Por medio de pago',
-            'Entró: cobros y propinas. Salió: gastos y adelantos.',
+            'Entró: cobros y propinas. Salió: gastos, adelantos y pagos.',
             'Medio de pago', PAGOS, balance.medios,
             (fila) => MEDIOS[fila.medio] ?? 'Sin indicar');
-        agregar('Gastos y adelantos', '',
+        agregar('Gastos, adelantos y pagos', '',
             'Día', MOVIMIENTOS, balance.movimientos,
             (fila) => nombreDia(fila.fecha));
         if (conDias) {
@@ -208,13 +212,13 @@ async function eliminar(movimiento, boton) {
 }
 
 function mostrarCampos() {
-    const esAdelanto = el('mov-tipo').value === 'adelanto';
-    el('etiqueta-barbero').hidden = !esAdelanto;
-    el('mov-barbero').hidden = !esAdelanto;
-    el('mov-barbero').required = esAdelanto;
-    el('mov-detalle').required = !esAdelanto;
+    const esGasto = el('mov-tipo').value === 'gasto';
+    el('etiqueta-barbero').hidden = esGasto;
+    el('mov-barbero').hidden = esGasto;
+    el('mov-barbero').required = !esGasto;
+    el('mov-detalle').required = esGasto;
     el('etiqueta-detalle').textContent =
-        esAdelanto ? 'Detalle (opcional)' : 'En qué se gastó';
+        esGasto ? 'En qué se gastó' : 'Detalle (opcional)';
 }
 
 async function cargarBarberos() {
@@ -238,7 +242,7 @@ el('form-movimiento').addEventListener('submit', (evento) => {
             monto: Number(el('mov-monto').value),
             medio_pago: el('mov-medio').value,
             detalle: el('mov-detalle').value,
-            ...(tipo === 'adelanto' &&
+            ...(tipo !== 'gasto' &&
                 { barbero_id: Number(el('mov-barbero').value) })
         });
 
@@ -247,7 +251,7 @@ el('form-movimiento').addEventListener('submit', (evento) => {
         el('mov-tipo').value = tipo;
         el('mov-fecha').value = fecha;
         await Promise.all([cargarDia(), cargarMes()]);
-        return tipo === 'gasto' ? 'Gasto guardado.' : 'Adelanto guardado.';
+        return `${TIPOS[tipo]} guardado.`;
     });
 });
 

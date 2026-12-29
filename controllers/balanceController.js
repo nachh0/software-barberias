@@ -1,18 +1,19 @@
 const pool = require('../config/db');
 const { fechaValida } = require('./turnosController');
 
-// Turnos completados, según el día del turno, más gastos y adelantos.
+// Turnos completados, según el día del turno, más gastos, adelantos y pagos.
 // Una sola consulta da el total y cada barbero, día y medio de pago:
 // siempre coinciden.
 // La propina es del barbero: no suma en lo cobrado ni en lo que queda para
-// la barbería. El adelanto es parte de lo que se le debe al barbero: baja lo
-// que falta pagarle, no la ganancia.
+// la barbería. Adelantos y pagos bajan lo que falta pagarle al barbero, no la
+// ganancia. Lo que quedó sin pagar, o adelantado de más, antes del período
+// llega como saldo anterior.
 const SQL_BALANCE = `
     WITH hechos AS (
         SELECT barbero_id, fecha_hora::date AS dia, medio_pago, 1 AS turnos,
                precio AS cobrado,
                COALESCE(ROUND(precio * comision / 100, 2), 0) AS comision,
-               propina, 0 AS gasto, 0 AS adelanto,
+               propina, 0 AS gasto, 0 AS pagado, 0 AS anterior,
                comision IS NULL AS falta_comision
         FROM turnos
         WHERE barberia_id = $1 AND estado = 'completado'
@@ -21,11 +22,25 @@ const SQL_BALANCE = `
         UNION ALL
         SELECT barbero_id, fecha, medio_pago, 0, 0, 0, 0,
                CASE WHEN tipo = 'gasto' THEN monto ELSE 0 END,
-               CASE WHEN tipo = 'adelanto' THEN monto ELSE 0 END,
-               FALSE
+               CASE WHEN tipo = 'gasto' THEN 0 ELSE monto END,
+               0, FALSE
         FROM movimientos
         WHERE barberia_id = $1
           AND fecha >= $2::date AND fecha < $2::date + $3::interval
+        UNION ALL
+        SELECT barbero_id, NULL, NULL, 0, 0, 0, 0, 0, 0, SUM(monto), FALSE
+        FROM (
+            SELECT barbero_id, propina
+                + COALESCE(ROUND(precio * comision / 100, 2), 0) AS monto
+            FROM turnos
+            WHERE barberia_id = $1 AND estado = 'completado'
+              AND fecha_hora < $2::date
+            UNION ALL
+            SELECT barbero_id, -monto FROM movimientos
+            WHERE barberia_id = $1 AND tipo <> 'gasto' AND fecha < $2::date
+        ) previos
+        GROUP BY barbero_id
+        HAVING SUM(monto) <> 0
     )
     SELECT CASE WHEN GROUPING(h.barbero_id) = 0 THEN 'barbero'
                 WHEN GROUPING(h.dia) = 0 THEN 'dia'
@@ -41,11 +56,13 @@ const SQL_BALANCE = `
            COALESCE(SUM(gasto), 0)::float8 AS gastos,
            COALESCE(SUM(cobrado - h.comision - gasto), 0)::float8 AS barberia,
            COALESCE(SUM(propina), 0)::float8 AS propinas,
-           COALESCE(SUM(adelanto), 0)::float8 AS adelantos,
-           COALESCE(SUM(h.comision + propina - adelanto), 0)::float8 AS a_pagar,
+           COALESCE(SUM(pagado), 0)::float8 AS pagado,
+           COALESCE(SUM(anterior), 0)::float8 AS anterior,
+           COALESCE(SUM(anterior + h.comision + propina - pagado), 0)::float8
+               AS a_pagar,
            COALESCE(SUM(cobrado + propina), 0)::float8 AS entro,
-           COALESCE(SUM(gasto + adelanto), 0)::float8 AS salio,
-           COALESCE(SUM(cobrado + propina - gasto - adelanto), 0)::float8
+           COALESCE(SUM(gasto + pagado), 0)::float8 AS salio,
+           COALESCE(SUM(cobrado + propina - gasto - pagado), 0)::float8
                AS saldo,
            COALESCE(BOOL_OR(falta_comision), FALSE) AS falta_comision
     FROM hechos h
@@ -97,11 +114,9 @@ exports.obtenerBalance = async (req, res) => {
             ]);
         const grupo = (nombre) => rows.filter((f) => f.grupo === nombre);
         const cifras = ({
-            turnos, cobrado, comisiones, gastos, barberia, propinas,
-            adelantos, a_pagar
+            turnos, cobrado, comisiones, gastos, barberia, propinas, pagado
         }) => ({
-            turnos, cobrado, comisiones, gastos, barberia, propinas,
-            adelantos, a_pagar
+            turnos, cobrado, comisiones, gastos, barberia, propinas, pagado
         });
 
         res.json({
@@ -111,12 +126,16 @@ exports.obtenerBalance = async (req, res) => {
                 .map((f) => ({
                     barbero: f.barbero,
                     falta_comision: f.falta_comision,
+                    anterior: f.anterior,
+                    a_pagar: f.a_pagar,
                     ...cifras(f)
                 })),
-            dias: grupo('dia').map((f) => ({ fecha: f.fecha, ...cifras(f) })),
+            // El saldo anterior no tiene día ni medio de pago
+            dias: grupo('dia').filter((f) => f.fecha !== null).map((f) => ({ fecha: f.fecha, ...cifras(f) })),
             // Sin medio: turnos completados antes de que se guardara
-            medios: grupo('medio').map(({ medio, entro, salio, saldo }) =>
-                ({ medio, entro, salio, saldo })),
+            medios: grupo('medio').filter((f) => f.entro || f.salio)
+                .map(({ medio, entro, salio, saldo }) =>
+                    ({ medio, entro, salio, saldo })),
             movimientos,
             sin_completar: sinCompletar.map((f) => f.fecha)
         });
