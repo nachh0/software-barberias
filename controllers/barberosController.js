@@ -1,10 +1,15 @@
 const pool = require('../config/db');
 
-// Obtener todos los barberos
+// Obtener los barberos: el público solo ve los activos y sin teléfono
 exports.obtenerBarberos = async (req, res) => {
+    const esDueno = req.session.usuario?.rol === 'dueno';
+
     try {
         const resultado = await pool.query(
-            'SELECT * FROM barberos ORDER BY nombre, apellido'
+            esDueno
+                ? 'SELECT * FROM barberos ORDER BY nombre, apellido'
+                : `SELECT id, nombre, apellido FROM barberos
+                   WHERE activo ORDER BY nombre, apellido`
         );
 
         res.json(resultado.rows);

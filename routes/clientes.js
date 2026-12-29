@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 
 const clientesController = require('../controllers/clientesController');
+const { esDueno } = require('../middleware/auth');
+
+router.use(esDueno);
 
 router.get('/', clientesController.obtenerClientes);
 router.post('/', clientesController.crearCliente);

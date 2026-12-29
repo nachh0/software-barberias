@@ -12,6 +12,11 @@ async function cargarClientes() {
     try {
         const respuesta = await fetch('/api/clientes');
 
+        if (respuesta.status === 401) {
+            location.href = '/login.html';
+            return;
+        }
+
         if (!respuesta.ok) {
             throw new Error('No se pudieron cargar los clientes');
         }
@@ -160,6 +165,18 @@ function limpiarFormulario() {
 }
 
 cancelar.addEventListener('click', limpiarFormulario);
+
+document.getElementById('salir').addEventListener('click', async () => {
+    try {
+        const respuesta = await fetch('/api/auth/logout', { method: 'POST' });
+
+        if (!respuesta.ok) throw new Error();
+
+        location.href = '/login.html';
+    } catch {
+        mensaje.textContent = 'No se pudo cerrar la sesión';
+    }
+});
 
 // Cargar clientes al abrir la página
 cargarClientes();

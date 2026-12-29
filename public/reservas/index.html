@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservar turno</title>
+    <link rel="stylesheet" href="/css/reservas.css">
+    <script src="/js/reservas.js" defer></script>
+</head>
+<body>
+
+    <main class="contenedor">
+        <h1>Reservar turno</h1>
+        <p>Elegí tu barbero, servicio y horario.</p>
+
+        <form id="formReserva">
+
+            <label for="nombre">Nombre y apellido</label>
+            <input type="text" id="nombre" autocomplete="name"
+                   maxlength="80" required>
+
+            <label for="telefono">Número de celular</label>
+            <input type="tel" id="telefono" autocomplete="tel" required>
+
+            <label for="barbero">Barbero</label>
+            <select id="barbero" required>
+                <option value="">Seleccioná un barbero</option>
+            </select>
+
+            <label for="servicio">Servicio</label>
+            <select id="servicio" required>
+                <option value="">Seleccioná un servicio</option>
+            </select>
+
+            <label for="fecha">Día</label>
+            <input type="date" id="fecha" required>
+
+            <label for="horario">Horario disponible</label>
+            <select id="horario" required disabled>
+                <option value="">Seleccioná un horario</option>
+            </select>
+
+            <button type="submit">Confirmar reserva</button>
+
+        </form>
+
+        <p id="mensaje" role="status"></p>
+    </main>
+
+</body>
+</html>
