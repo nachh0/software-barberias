@@ -46,6 +46,11 @@ app.use(session({
 // Servir los archivos de la interfaz
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Generador del código QR, para el panel del dueño
+app.get('/js/qrcode.js', (req, res) => {
+    res.sendFile(require.resolve('qrcode-generator'));
+});
+
 // Link de reservas de cada barbería: /reservas/su-nombre
 app.get('/reservas/:slug', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/reservas/index.html'));

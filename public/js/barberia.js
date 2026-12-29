@@ -23,14 +23,68 @@ async function cargar() {
             'panel y recibir reservas. Tus datos siguen guardados.';
 
     el('seccion-datos').hidden = !barberia.activa;
+    el('seccion-reservas').hidden = !barberia.activa;
     el('nombre').value = barberia.nombre;
 
     const link = `${location.origin}/reservas/${barberia.slug}`;
     el('link-reservas').href = link;
     el('link-reservas').textContent = link;
+    dibujarQr(link, barberia.nombre);
 
     if (barberia.activa) await mostrarFaltante();
 }
+
+// Cartel listo para imprimir: nombre, código e indicación
+function dibujarQr(link, nombre) {
+    const lienzo = el('qr');
+    const dibujo = lienzo.getContext('2d');
+    const centro = lienzo.width / 2;
+    const codigo = qrcode(0, 'M');
+    codigo.addData(link);
+    codigo.make();
+
+    dibujo.fillStyle = '#fff';
+    dibujo.fillRect(0, 0, lienzo.width, lienzo.height);
+
+    // Módulos de tamaño entero: con decimales quedan líneas entre ellos
+    const modulos = codigo.getModuleCount();
+    const lado = Math.floor(800 / modulos);
+    const izquierda = Math.floor(centro - lado * modulos / 2);
+    const arriba = Math.floor(640 - lado * modulos / 2);
+
+    dibujo.fillStyle = '#000';
+    for (let fila = 0; fila < modulos; fila++) {
+        for (let columna = 0; columna < modulos; columna++) {
+            if (!codigo.isDark(fila, columna)) continue;
+            dibujo.fillRect(
+                izquierda + columna * lado, arriba + fila * lado, lado, lado
+            );
+        }
+    }
+
+    dibujo.textAlign = 'center';
+    dibujo.font = 'bold 76px Arial, sans-serif';
+    dibujo.fillText(nombre, centro, 150, 900);
+    dibujo.font = '52px Arial, sans-serif';
+    dibujo.fillText('Escaneá y sacá tu turno', centro, 1170, 900);
+}
+
+el('copiar-link').addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(el('link-reservas').href);
+        el('mensaje-reservas').textContent = 'Link copiado.';
+    } catch {
+        el('mensaje-reservas').textContent =
+            'No se pudo copiar. Mantené apretado el link y copialo desde ahí.';
+    }
+});
+
+el('descargar-qr').addEventListener('click', () => {
+    const enlace = document.createElement('a');
+    enlace.download = 'qr-turnos.png';
+    enlace.href = el('qr').toDataURL('image/png');
+    enlace.click();
+});
 
 // Una barbería nueva no recibe reservas hasta cargar estos tres datos
 async function mostrarFaltante() {

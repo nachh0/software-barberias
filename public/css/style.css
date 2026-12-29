@@ -247,6 +247,14 @@ header nav {
     overflow-wrap: anywhere;
 }
 
+.qr {
+    display: block;
+    width: 100%;
+    max-width: 280px;
+    margin-bottom: 16px;
+    border: 1px solid #ddd;
+}
+
 .panel p a {
     color: #7a5a24;
 }

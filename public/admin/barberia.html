@@ -6,6 +6,7 @@
     <title>Barbería | Mi barbería</title>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/panel.js" defer></script>
+    <script src="/js/qrcode.js" defer></script>
     <script src="/js/barberia.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
@@ -42,6 +43,21 @@
             <p id="mensaje-clave" role="status"></p>
         </section>
 
+        <section class="panel" id="seccion-reservas" hidden>
+            <h2>Link y QR para sacar turnos</h2>
+            <p id="falta" hidden></p>
+            <p>Pasá el link por WhatsApp o redes, e imprimí el QR para el local.
+                Los dos llevan a tu página de reservas.</p>
+            <p><a id="link-reservas" class="link-reservas"></a></p>
+            <canvas id="qr" class="qr" width="1000" height="1280" role="img"
+                    aria-label="Código QR de tu link de reservas"></canvas>
+            <div class="acciones">
+                <button type="button" id="copiar-link">Copiar link</button>
+                <button type="button" id="descargar-qr">Descargar QR</button>
+            </div>
+            <p id="mensaje-reservas" role="status"></p>
+        </section>
+
         <section class="panel" id="seccion-datos" hidden>
             <h2>Nombre y logo</h2>
 
@@ -57,10 +73,6 @@
             </form>
 
             <p id="mensaje" role="status"></p>
-
-            <h2>Link para que reserven tus clientes</h2>
-            <p id="falta" hidden></p>
-            <p><a id="link-reservas" class="link-reservas"></a></p>
         </section>
     </main>
 </body>
