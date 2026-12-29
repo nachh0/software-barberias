@@ -1,0 +1,21 @@
+# Diseño
+
+Vale para la reserva, el ingreso y el panel. Los valores están en `public/css/base.css`; no repetirlos en otros archivos.
+
+## Idea
+
+Oscuro, cálido y para tocar con el dedo. Se elige mirando: dibujos, iniciales, números grandes. La referencia es la imagen que dio nacho para la página de reservas.
+
+## Reglas
+
+- Ningún texto baja de 16px. La única excepción son los nombres de la barra de secciones del celular (15px).
+- Todo lo que se toca mide 44px de alto o más.
+- Para elegir entre pocas opciones, `mostrarOpciones` (`public/js/selector.js`) en lugar de un `<select>`. Son botones de radio: funcionan con teclado y lector de pantalla.
+- El dorado (`--acento`) marca lo elegido y la acción principal. No se usa de adorno.
+- Un estado lleva siempre ícono y texto, nunca solo color. Lo que no se puede elegir va tachado.
+- Los íconos salen de `public/img/iconos.svg` (Lucide), con el mismo trazo. Sin emojis.
+- El ícono de un servicio sale de su nombre (`iconoServicio`); si no reconoce ninguno, usa la tijera.
+- Letra: Figtree, servida desde `public/fonts`.
+- Balance: dorado para la barbería, azul para comisiones, rosa para gastos. Esos tres colores se distinguen con daltonismo; no sumar otros sin comprobarlo.
+- En el celular las secciones van abajo; desde 1000px, al costado.
+- No inventar puntajes, reseñas ni fotos.

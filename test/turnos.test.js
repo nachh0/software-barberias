@@ -7,7 +7,17 @@ const turnos = require('../controllers/turnosController');
 const usuarios = require('../controllers/usuariosController');
 const { puedeVerAgenda } = require('../middleware/auth');
 
-const LUNES = '2030-01-07';
+// Los clientes solo reservan de hoy a 7 días: se usa el lunes que viene
+const sumarDias = (fecha, dias) => {
+    const dia = new Date(`${fecha}T00:00:00Z`);
+    dia.setUTCDate(dia.getUTCDate() + dias);
+    return dia.toISOString().slice(0, 10);
+};
+const HOY = new Date().toLocaleDateString(
+    'sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }
+);
+const LUNES = sumarDias(HOY, 7 - (new Date(`${HOY}T00:00:00Z`).getUTCDay() + 6) % 7);
+const MARTES = sumarDias(LUNES, 1);
 
 async function llamar(accion, req) {
     const res = {
@@ -74,7 +84,7 @@ test('reserva sin cuenta', async (t) => {
     assert.deepEqual((await libres(2)).datos,
         ['09:00', '09:30', '10:00', '10:30']);
     assert.equal((await libres(3)).codigo, 400);
-    assert.deepEqual((await libres(1, '2030-01-08')).datos, []);
+    assert.deepEqual((await libres(1, MARTES)).datos, []);
     assert.deepEqual((await libres(1, '2020-01-06')).datos, []);
     assert.equal((await libres(1, '2030-02-31')).codigo, 400);
 
@@ -86,6 +96,21 @@ test('reserva sin cuenta', async (t) => {
 
     // Un servicio de 60 minutos no puede pisar el turno de las 10:00
     assert.deepEqual((await libres(2)).datos, ['09:00', '10:30']);
+
+    // El calendario trae 8 días, con los horarios ocupados marcados
+    const calendario = await llamar(turnos.obtenerCalendario, {
+        publico: true, query: { barbero_id: 1, servicio_id: 1 }
+    });
+    assert.deepEqual(calendario.datos.map((dia) => dia.fecha),
+        [0, 1, 2, 3, 4, 5, 6, 7].map((dias) => sumarDias(HOY, dias)));
+    assert.deepEqual(
+        calendario.datos.find((dia) => dia.fecha === LUNES).horarios,
+        ['09:00', '09:30', '10:00', '10:30', '11:00'].map(
+            (hora) => ({ hora, libre: hora !== '10:00' })
+        ));
+    assert.equal((await llamar(turnos.obtenerCalendario, {
+        publico: true, query: { barbero_id: 1, servicio_id: 3 }
+    })).codigo, 400);
 
     // El mismo cliente no se duplica; un cancelado libera el horario
     assert.equal((await reservar({ horario: '09:00' })).codigo, 201);
@@ -102,14 +127,14 @@ test('reserva sin cuenta', async (t) => {
 
     assert.deepEqual(await listar({ fecha: LUNES }),
         ['09:00 Juan pendiente', '10:00 Juan pendiente']);
-    assert.deepEqual(await listar({ fecha: '2030-01-08' }), []);
+    assert.deepEqual(await listar({ fecha: MARTES }), []);
 
     // El rango incluye sus dos extremos
     assert.equal((await listar({ desde: LUNES, hasta: LUNES })).length, 2);
     assert.equal(
-        (await listar({ desde: '2030-01-01', hasta: LUNES })).length, 2);
+        (await listar({ desde: HOY, hasta: LUNES })).length, 2);
     assert.deepEqual(
-        await listar({ desde: '2030-01-08', hasta: '2030-01-14' }), []);
+        await listar({ desde: MARTES, hasta: sumarDias(LUNES, 7) }), []);
     for (const query of [
         { desde: LUNES }, { hasta: LUNES }, { desde: LUNES, hasta: 'x' }
     ]) {
@@ -208,4 +233,9 @@ test('reserva sin cuenta', async (t) => {
     await db.query("UPDATE horarios_barberos SET hora_inicio = '09:00', hora_fin = '12:00' WHERE dia_semana = 1");
     await db.query("UPDATE turnos SET estado = 'cancelado'");
     assert.equal((await libres(1)).datos.length, 5);
+
+    // Más allá de 7 días reserva solo el dueño
+    const despues = sumarDias(LUNES, 7);
+    assert.equal((await reservar({ fecha: despues })).codigo, 409);
+    assert.equal((await reservar({ fecha: despues }, false)).codigo, 201);
 });

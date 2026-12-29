@@ -55,6 +55,8 @@ Reglas del producto:
 - El turno que carga el dueño queda confirmado, puede no tener celular y no cuenta para el límite de 3 por número. Usa los mismos horarios libres que la reserva pública, más la media hora en curso.
 - Los días se cierran enteros. En ellos nadie puede reservar, tampoco el dueño desde el panel. Los turnos que ya estaban reservados siguen en pie: el dueño los ve junto al cierre y decide si los cancela.
 - El recordatorio se ofrece en los turnos confirmados que todavía no empezaron. Pide confirmar la asistencia e incluye el link para cancelar. No hay envíos automáticos ni se usa la API de WhatsApp.
+- El cliente reserva desde hoy y hasta 7 días adelante; el servidor rechaza fechas posteriores. El dueño puede cargar turnos para cualquier día.
+- El cliente ve tachados los días sin lugar y los horarios ocupados.
 - El cliente cancela sin cuenta desde el link de reservas: pone su celular, ve sus próximos turnos y elige cuál cancelar, hasta la hora de inicio.
 
 Terminología de la interfaz: turno (no «cita»), barbero, servicio, cliente, dueño, horario de atención.
@@ -67,11 +69,12 @@ Decisiones abiertas:
 ## Brand Commitments
 
 - Sin nombre, logo ni identidad definidos. «Software de Barbería» es un texto provisional.
+- El aspecto está descripto en `DESIGN.md`. La página de reservas sigue una imagen de referencia que eligió nacho.
 - La interfaz actual está en español rioplatense con voseo («Elegí tu barbero», «Seleccioná un horario»).
 
 ## Evidence on Hand
 
-No hay logo, fotos, testimonios, clientes de referencia, precios ni métricas de uso. No inventarlos: usar marcadores visibles hasta tener material real.
+No hay puntajes ni reseñas, fotos de los barberos (se usan iniciales), logo propio, testimonios, clientes de referencia, precios ni métricas de uso. No inventarlos: usar marcadores visibles hasta tener material real.
 
 ## Product Principles
 

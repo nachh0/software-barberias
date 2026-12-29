@@ -4,32 +4,41 @@ const {
 } = require('../utils/whatsapp');
 const { medioValido, montoValido } = require('../utils/caja');
 
-// Horarios libres de un barbero para un servicio y un día.
+const ZONA = 'America/Argentina/Buenos_Aires';
+
+// El cliente reserva desde hoy y hasta esta cantidad de días adelante
+exports.diasReserva = 7;
+
+// Horarios de un barbero para un servicio desde un día ($3) y los $6 siguientes,
+// con los ya ocupados marcados. No incluye los que pasaron ni los días cerrados.
 // shortcut: zona horaria fija de Argentina, cambiar al sumar barberías de otro país
-const SQL_DISPONIBLES = `
-    SELECT to_char(inicio, 'HH24:MI') AS hora
+const SQL_HORARIOS = `
+    SELECT to_char(inicio, 'YYYY-MM-DD') AS fecha,
+           to_char(inicio, 'HH24:MI') AS hora,
+           NOT EXISTS (
+               SELECT 1 FROM turnos t
+               JOIN servicios st ON st.id = t.servicio_id
+               WHERE t.barbero_id = b.id AND t.estado <> 'cancelado'
+                 AND t.fecha_hora < inicio + make_interval(mins => s.duracion)
+                 AND t.fecha_hora + make_interval(mins => st.duracion) > inicio
+           ) AS libre
     FROM barberos b
     JOIN barbero_servicio bs ON bs.barbero_id = b.id
     JOIN servicios s ON s.id = bs.servicio_id
         AND s.barberia_id = b.barberia_id
+    CROSS JOIN generate_series(0, $6::int) AS n
     JOIN horarios_barberos h ON h.barbero_id = b.id
-        AND h.dia_semana = EXTRACT(DOW FROM $3::date)
+        AND h.dia_semana = EXTRACT(DOW FROM $3::date + n)
     CROSS JOIN LATERAL generate_series(
-        $3::date + h.hora_inicio,
-        $3::date + h.hora_fin - make_interval(mins => s.duracion),
+        $3::date + n + h.hora_inicio,
+        $3::date + n + h.hora_fin - make_interval(mins => s.duracion),
         INTERVAL '30 minutes'
     ) AS inicio
     WHERE b.id = $1 AND s.id = $2 AND b.activo
       AND b.barberia_id = $4
-      AND inicio > NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
-          - make_interval(mins => $5)
-      AND NOT EXISTS (
-          SELECT 1 FROM turnos t
-          JOIN servicios st ON st.id = t.servicio_id
-          WHERE t.barbero_id = b.id AND t.estado <> 'cancelado'
-            AND t.fecha_hora < inicio + make_interval(mins => s.duracion)
-            AND t.fecha_hora + make_interval(mins => st.duracion) > inicio
-      )
+      AND inicio > NOW() AT TIME ZONE '${ZONA}' - make_interval(mins => $5)
+      AND ($7::int IS NULL OR
+           inicio::date <= (NOW() AT TIME ZONE '${ZONA}')::date + $7)
       AND NOT EXISTS (
           SELECT 1 FROM bloqueos bl
           WHERE bl.barberia_id = b.barberia_id
@@ -41,16 +50,35 @@ const SQL_DISPONIBLES = `
     ORDER BY inicio
 `;
 
-async function buscarDisponibles(
-    db, req, barberoId, servicioId, fecha
+async function buscarHorarios(
+    db, req, barberoId, servicioId, desde, diasSiguientes = 0
 ) {
     // El dueño también puede usar la media hora en curso, para quien
-    // llega al local sin turno
-    const { rows } = await db.query(SQL_DISPONIBLES, [
-        barberoId, servicioId, fecha, req.barberia.id, req.publico ? 0 : 30
+    // llega al local sin turno, y reservar más adelante que un cliente
+    const { rows } = await db.query(SQL_HORARIOS, [
+        barberoId, servicioId, desde, req.barberia.id, req.publico ? 0 : 30,
+        diasSiguientes, req.publico ? exports.diasReserva : null
     ]);
 
-    return rows.map((fila) => fila.hora);
+    return rows;
+}
+
+async function buscarDisponibles(...pedido) {
+    return (await buscarHorarios(...pedido))
+        .filter((horario) => horario.libre)
+        .map((horario) => horario.hora);
+}
+
+async function ofreceServicio(barberiaId, barberoId, servicioId) {
+    const { rows } = await pool.query(
+        `SELECT 1 FROM barbero_servicio bs
+         JOIN barberos b ON b.id = bs.barbero_id
+         WHERE bs.barbero_id = $1 AND bs.servicio_id = $2
+           AND b.barberia_id = $3`,
+        [barberoId, servicioId, barberiaId]
+    );
+
+    return rows.length > 0;
 }
 
 function fechaValida(fecha) {
@@ -79,15 +107,7 @@ exports.obtenerDisponibles = async (req, res) => {
     }
 
     try {
-        const ofrece = await pool.query(
-            `SELECT 1 FROM barbero_servicio bs
-             JOIN barberos b ON b.id = bs.barbero_id
-             WHERE bs.barbero_id = $1 AND bs.servicio_id = $2
-               AND b.barberia_id = $3`,
-            [barberoId, servicioId, req.barberia.id]
-        );
-
-        if (ofrece.rows.length === 0) {
+        if (!await ofreceServicio(req.barberia.id, barberoId, servicioId)) {
             return res.status(400).json({
                 error: 'Ese barbero no realiza ese servicio'
             });
@@ -101,6 +121,46 @@ exports.obtenerDisponibles = async (req, res) => {
         res.status(500).json({
             error: 'No se pudieron obtener los horarios'
         });
+    }
+};
+
+// Los días que puede elegir un cliente, de hoy a 7 días, cada uno con sus
+// horarios. Sin horarios, ese día no se atiende.
+exports.obtenerCalendario = async (req, res) => {
+    const barberoId = Number(req.query.barbero_id);
+    const servicioId = Number(req.query.servicio_id);
+
+    if (!Number.isInteger(barberoId) || !Number.isInteger(servicioId)) {
+        return res.status(400).json({ error: 'Elegí barbero y servicio' });
+    }
+
+    try {
+        if (!await ofreceServicio(req.barberia.id, barberoId, servicioId)) {
+            return res.status(400).json({
+                error: 'Ese barbero no realiza ese servicio'
+            });
+        }
+
+        // El formato sueco es AAAA-MM-DD
+        const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: ZONA });
+        const horarios = await buscarHorarios(
+            pool, req, barberoId, servicioId, hoy, exports.diasReserva
+        );
+
+        res.json(Array.from({ length: exports.diasReserva + 1 }, (_, n) => {
+            const dia = new Date(`${hoy}T00:00:00Z`);
+            dia.setUTCDate(dia.getUTCDate() + n);
+            const fecha = dia.toISOString().slice(0, 10);
+
+            return {
+                fecha,
+                horarios: horarios.filter((h) => h.fecha === fecha)
+                    .map(({ hora, libre }) => ({ hora, libre }))
+            };
+        }));
+    } catch (error) {
+        console.error('Error al buscar el calendario:', error.message);
+        res.status(500).json({ error: 'No se pudieron obtener los días' });
     }
 };
 

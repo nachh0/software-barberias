@@ -3,18 +3,69 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#292929">
     <title>Reservar turno</title>
+    <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/reservas.css">
+    <script src="/js/selector.js" defer></script>
     <script src="/js/reservas.js" defer></script>
 </head>
 <body>
 
-    <main class="contenedor">
-        <img id="logo" class="logo" alt="" hidden>
-        <h1 id="titulo">Reservar turno</h1>
-        <p id="bajada">Elegí tu barbero, servicio y horario.</p>
+    <header class="portada">
+        <button type="button" id="volver" class="redondo" aria-label="Volver" hidden>
+            <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#volver"/></svg>
+        </button>
+        <div id="marca" class="marca">
+            <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg>
+        </div>
+        <a href="#cancelar" id="irCancelar" class="boton redondo" aria-label="Ver o cancelar mis turnos" hidden>
+            <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
+        </a>
+    </header>
 
-        <form id="formReserva">
+    <main class="hoja">
+        <h1 id="titulo" tabindex="-1">Reservar turno</h1>
+        <p id="mensaje" role="status"></p>
+
+        <form id="formReserva" hidden>
+            <div class="columna">
+                <fieldset>
+                    <legend>Barbero</legend>
+                    <div id="barberos" class="opciones de-barberos"></div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Servicio</legend>
+                    <div id="servicios" class="opciones de-servicios"></div>
+                </fieldset>
+            </div>
+
+            <div class="columna">
+                <fieldset>
+                    <legend>Día <span id="mes" class="nota"></span></legend>
+                    <div id="dias" class="opciones de-dias"></div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Horario</legend>
+                    <p id="faltaHorario" class="error" role="alert" hidden>Elegí un horario para seguir.</p>
+                    <div id="horarios" class="opciones de-horas"></div>
+                    <p id="sinHorarios" class="nota" hidden></p>
+                </fieldset>
+            </div>
+
+            <div class="pie">
+                <button type="submit">
+                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
+                    Sacar turno
+                </button>
+            </div>
+        </form>
+
+        <form id="formDatos" class="angosto" hidden>
+            <div id="resumen" class="boleta"></div>
 
             <label for="nombre">Nombre y apellido</label>
             <input type="text" id="nombre" autocomplete="name"
@@ -23,45 +74,38 @@
             <label for="telefono">Número de celular</label>
             <input type="tel" id="telefono" autocomplete="tel" required>
 
-            <label for="barbero">Barbero</label>
-            <select id="barbero" required>
-                <option value="">Seleccioná un barbero</option>
-            </select>
-
-            <label for="servicio">Servicio</label>
-            <select id="servicio" required>
-                <option value="">Seleccioná un servicio</option>
-            </select>
-
-            <label for="fecha">Día</label>
-            <input type="date" id="fecha" required>
-
-            <label for="horario">Horario disponible</label>
-            <select id="horario" required disabled>
-                <option value="">Seleccioná un horario</option>
-            </select>
-
-            <button type="submit">Confirmar reserva</button>
-
+            <button type="submit">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#confirmar"/></svg>
+                Confirmar turno
+            </button>
         </form>
 
-        <p id="mensaje" role="status"></p>
+        <section id="vistaListo" class="angosto" hidden>
+            <div class="sello">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#confirmar"/></svg>
+            </div>
+            <h2>¡Tu turno está reservado!</h2>
+            <div id="reservado" class="boleta"></div>
+            <button type="button" id="otroTurno" class="principal">Sacar otro turno</button>
+        </section>
 
-        <section id="vistaCancelar" hidden>
+        <section id="vistaCancelar" class="angosto" hidden>
             <form id="formCancelar">
-                <label for="telefonoCancelar">Número de celular</label>
+                <h2>Cancelar turno</h2>
+                <label for="telefonoCancelar">Celular con el que reservaste</label>
                 <input type="tel" id="telefonoCancelar" autocomplete="tel"
                        required>
                 <button type="submit">Buscar mis turnos</button>
             </form>
 
-            <ul id="misTurnos" class="turnos"></ul>
             <p id="mensajeCancelar" role="status"></p>
+            <ul id="misTurnos" class="turnos"></ul>
         </section>
 
-        <button type="button" id="cambiarVista" class="secundario" hidden>
+        <a href="#cancelar" id="cancelarAbajo" class="boton secundario" hidden>
+            <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#cerrado"/></svg>
             Cancelar turno
-        </button>
+        </a>
     </main>
 
 </body>

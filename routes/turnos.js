@@ -19,6 +19,7 @@ const limiteCancelar = limite(
 router.get(
     '/disponibles', publicoODueno, turnosController.obtenerDisponibles
 );
+router.get('/calendario', publicoODueno, turnosController.obtenerCalendario);
 router.post('/', limiteReservas, esPublico, turnosController.crearTurno);
 router.post('/panel', esDueno, turnosController.crearTurno);
 router.post(

@@ -1,4 +1,4 @@
-// Pedidos y elementos que comparten las pantallas del panel
+// Pedidos y elementos que comparten las pantallas del panel. Usa selector.js
 const el = (id) => document.getElementById(id);
 
 async function consultar(url, method = 'GET', datos) {
@@ -20,17 +20,15 @@ async function consultar(url, method = 'GET', datos) {
 function crearBoton(texto, descripcion, accion, clase = '') {
     const boton = document.createElement('button');
     boton.type = 'button';
-    boton.textContent = texto;
+    boton.append(...contenidoBoton(texto));
     boton.className = clase;
     boton.setAttribute('aria-label', descripcion);
     boton.addEventListener('click', accion);
     return boton;
 }
 
-function filaVacia(tabla, columnas, texto) {
-    const celda = tabla.insertRow().insertCell();
-    celda.colSpan = columnas;
-    celda.textContent = texto;
+function listaVacia(lista, dibujo, texto) {
+    lista.replaceChildren(nodo('li', 'vacio', icono(dibujo), texto));
 }
 
 // Ejecuta la tarea con el botón deshabilitado y muestra cómo salió
@@ -39,8 +37,10 @@ async function conAviso(boton, aviso, tarea) {
 
     try {
         aviso.textContent = await tarea();
+        aviso.className = 'exito';
     } catch (error) {
         aviso.textContent = error.message;
+        aviso.className = 'error';
     } finally {
         boton.disabled = false;
     }

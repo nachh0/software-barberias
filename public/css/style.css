@@ -1,296 +1,510 @@
-* {
-    box-sizing: border-box;
-}
-
+/* Panel del dueño y agenda de los barberos. Usa base.css */
 body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: #f1f2f4;
-    color: #222;
+    padding-bottom: 104px;
 }
 
 header {
-    background: #181818;
-    color: #fff;
-    padding: 25px;
-    border-bottom: 4px solid #c5a46d;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
 }
 
 header h1 {
-    margin: 0;
+    font-size: 24px;
 }
 
-header p {
-    margin: 8px 0 0;
-    color: #c5a46d;
-}
-
-main {
-    max-width: 1100px;
-    margin: 30px auto;
-    padding: 0 20px;
-}
-
-.panel {
+.logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+    border-radius: 14px;
     background: white;
-    border-radius: 12px;
-    padding: 24px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 10px #00000010;
 }
 
-summary {
-    font-size: 1.5em;
-    font-weight: bold;
-    cursor: pointer;
+span.logo {
+    background: var(--celda);
+    color: var(--acento);
 }
 
-details form {
-    margin-top: 16px;
+/* Secciones: barra fija abajo en el celular, columna al costado en pantallas
+   grandes */
+.secciones {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--borde);
+    background: var(--hoja);
 }
 
-form {
+.secciones a,
+.secciones button {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 60px;
+    padding: 4px 0;
+    border-radius: 14px;
+    background: none;
+    color: var(--suave);
+    font-size: 15px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.secciones .icono {
+    width: 28px;
+    height: 28px;
+}
+
+.secciones a:hover,
+.secciones button:hover {
+    background: var(--celda);
+}
+
+.secciones [aria-current],
+.secciones .actual {
+    color: var(--acento);
+}
+
+#mas-secciones {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    display: none;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
+    padding: 20px;
+    border-top: 1px solid var(--borde);
+    border-radius: 24px 24px 0 0;
+    background: var(--hoja);
+    box-shadow: 0 -16px 32px #000000a0;
 }
 
-input,
-select {
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font-size: 16px;
+.abierta #mas-secciones {
+    display: grid;
 }
 
-button {
-    background: #181818;
-    color: white;
-    border: none;
-    padding: 10px 16px;
-    border-radius: 6px;
-    cursor: pointer;
+#mas-secciones > * {
+    min-height: 88px;
+    background: var(--celda);
+    font-size: 17px;
 }
 
-button:hover {
-    background: #444;
-}
-
-#guardar {
-    margin-top: 10px;
-    background: #7a5a24;
-}
-
-#cancelar[hidden] {
+/* La agenda del barbero solo tiene el botón de salir */
+header p {
     display: none;
 }
 
-.tabla-contenedor {
-    overflow-x: auto;
+header nav:not(.secciones) {
+    margin-left: auto;
 }
 
-table {
-    width: 100%;
-    border-collapse: collapse;
+main {
+    display: grid;
+    gap: 20px;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 4px 20px 32px;
 }
 
-th, td {
-    padding: 12px;
-    text-align: left;
-    border-bottom: 1px solid #ddd;
+main > * {
+    min-width: 0;
 }
 
-th {
-    background: #181818;
-    color: white;
+.panel {
+    padding: 24px;
+    border-radius: 24px;
+    background: var(--hoja);
+}
+
+.panel h2 {
+    margin-bottom: 18px;
+    font-size: 26px;
+}
+
+.panel h3 {
+    margin: 32px 0 12px;
+    font-size: 21px;
+}
+
+.panel p {
+    margin-bottom: 16px;
+}
+
+.panel > form {
+    max-width: 560px;
+}
+
+#form-horarios {
+    max-width: none;
+}
+
+#form-horarios > button,
+#form-horarios > select {
+    max-width: 560px;
+}
+
+.panel form > button[type="submit"] {
+    margin-top: 14px;
+}
+
+.por-confirmar {
+    background: #3d3118;
+    color: var(--acento-activo);
+    font-size: 20px;
+}
+
+.por-confirmar:hover {
+    background: #4b3d20;
+}
+
+#titulo-pendientes {
+    scroll-margin-top: 24px;
+}
+
+[role="status"] {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--celda);
+    font-weight: 650;
+}
+
+/* A la vista aunque la acción haya sido al final de una lista larga */
+main > [role="status"] {
+    position: sticky;
+    z-index: 1;
+    top: 12px;
+    max-width: none;
+    box-shadow: 0 8px 24px #00000090;
+}
+
+.panel form + [role="status"] {
+    margin: 18px 0 0;
+}
+
+[role="status"].exito {
+    background: var(--verde-fondo);
+}
+
+[role="status"].error {
+    background: var(--rojo-fondo);
+}
+
+/* Formularios que se abren */
+summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    margin: -24px;
+    padding: 12px 24px;
+    border-radius: 24px;
+    background: var(--acento);
+    color: var(--sobre-acento);
+    font-size: 21px;
+    font-weight: 750;
+    list-style: none;
+    cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+summary .icono {
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.5;
+    transition: transform 0.2s ease-out;
+}
+
+[open] > summary {
+    margin-bottom: 24px;
+    border-radius: 24px 24px 0 0;
+}
+
+[open] > summary .icono {
+    transform: rotate(45deg);
+}
+
+details form {
+    gap: 12px;
+}
+
+/* Días de la agenda, con la cantidad de turnos de cada uno */
+.tira {
+    margin-bottom: 16px;
+}
+
+.tira .cara {
+    padding-block: 10px;
+}
+
+.cuenta {
+    min-width: 30px;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--acento);
+    color: var(--sobre-acento);
+    font-size: 16px;
+    font-weight: 750;
+}
+
+.cuenta.vacia {
+    background: none;
+    color: var(--suave);
+}
+
+input:checked + .cara .cuenta {
+    background: var(--sobre-acento);
+    color: var(--acento);
+}
+
+.otro-dia {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: 360px;
+    white-space: nowrap;
+}
+
+.nombre-dia::first-letter {
+    text-transform: uppercase;
+}
+
+/* Turnos, servicios, barberos y clientes */
+.lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.turno,
+.ficha,
+.vacio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px 18px;
+    padding: 20px 0;
+    border-top: 1px solid var(--borde);
+}
+
+.lista > :first-child {
+    border-top: 0;
+    padding-top: 4px;
+}
+
+.lista > :last-child {
+    padding-bottom: 0;
+}
+
+.vacio {
+    flex-wrap: nowrap;
+    align-items: center;
+    color: var(--suave);
+}
+
+.vacio .icono,
+.ficha > .icono {
+    width: 36px;
+    height: 36px;
+    margin: 8px;
+    color: var(--acento);
+}
+
+.cuando {
+    display: grid;
+    min-width: 84px;
+    line-height: 1.1;
+}
+
+.cuando .hora {
+    font-size: 30px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.cuando .fecha {
+    margin-bottom: 4px;
+    color: var(--acento);
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.quien {
+    display: grid;
+    flex: 1 1 200px;
+    justify-items: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.nombre {
+    font-size: 21px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.detalle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    color: var(--suave);
+    font-size: 17px;
+}
+
+.detalle .precio {
+    color: var(--texto);
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.dato {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+a.dato {
+    min-height: 44px;
+}
+
+.estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 8px;
+    border-radius: 14px;
+    background: var(--celda);
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.turno .estado {
+    text-transform: capitalize;
+}
+
+.estado .icono {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.25;
+}
+
+.estado.pendiente {
+    background: #3d3118;
+    color: var(--acento-activo);
+}
+
+.estado.confirmado {
+    background: var(--verde-fondo);
+    color: var(--verde);
+}
+
+.estado.cancelado {
+    background: var(--rojo-fondo);
+    color: var(--rojo);
+}
+
+.inactiva .avatar,
+.inactiva .nombre {
+    opacity: 0.65;
 }
 
 .acciones {
     display: flex;
-    gap: 6px;
-}
-
-.eliminar {
-    background: #b52b2b;
-}
-
-#mensaje {
-    min-height: 20px;
-}
-
-nav {
-    display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 20px;
-    margin-top: 16px;
+    gap: 10px;
 }
 
-nav a {
-    color: #fff;
-    padding: 10px 0;
+.turno .acciones {
+    flex-basis: 100%;
 }
 
-nav a[aria-current] {
-    color: #c5a46d;
-    font-weight: bold;
+.ficha .eliminar,
+.intervalo .eliminar,
+table .eliminar {
+    border-color: transparent;
+    background: var(--celda);
 }
 
-nav button {
-    margin-left: auto;
-    border: 1px solid #c5a46d;
+.ficha .eliminar:hover,
+.intervalo .eliminar:hover,
+table .eliminar:hover {
+    background: var(--rojo-fondo);
 }
 
-:focus-visible {
-    outline: 3px solid #a17b3f;
-    outline-offset: 2px;
+.destacado {
+    order: -1;
+    background: var(--acento);
+    color: var(--sobre-acento);
 }
 
-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.agenda {
-    margin-top: 16px;
-    font-variant-numeric: tabular-nums;
-}
-
-.agenda a {
-    color: #7a5a24;
-}
-
-.agenda button {
-    margin: 2px 6px 2px 0;
-}
-
-.agenda tbody th {
-    background: #fbf3e4;
-    color: #222;
-}
-
-.agenda tbody th::first-letter {
-    text-transform: uppercase;
+.destacado:hover {
+    background: var(--acento-activo);
 }
 
 .whatsapp {
-    display: inline-block;
-    padding: 10px 0;
-    margin-right: 12px;
-    color: #7a5a24;
+    color: var(--verde);
 }
 
-/* En el celular cada turno se apila para que las acciones queden a la vista */
-@media (max-width: 700px) {
-    .agenda thead {
-        position: absolute;
-        clip-path: inset(50%);
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-    }
-
-    .agenda tr,
-    .agenda tbody th,
-    .agenda td {
-        display: block;
-    }
-
-    .agenda tr {
-        padding: 12px 0;
-        border-bottom: 1px solid #ddd;
-    }
-
-    .agenda td {
-        padding: 3px 0;
-        border: none;
-    }
-
-    .agenda tbody th {
-        border: none;
-    }
-
-    .agenda td:first-child:not([colspan]) {
-        font-weight: bold;
-    }
-
-    .agenda button {
-        min-height: 44px;
-    }
-}
-
-[hidden] {
-    display: none !important;
-}
-
-.logo {
-    float: left;
-    width: 64px;
-    height: 64px;
-    margin-right: 16px;
-    object-fit: contain;
-    border-radius: 8px;
-    background: white;
-}
-
-header h1 {
-    overflow-wrap: anywhere;
-}
-
-header nav {
-    clear: both;
-}
-
-.panel form button[type="submit"] {
-    margin-top: 10px;
-    background: #7a5a24;
-}
-
-.link-reservas {
-    color: #7a5a24;
-    overflow-wrap: anywhere;
-}
-
-.qr {
-    display: block;
-    width: 100%;
-    max-width: 280px;
-    margin-bottom: 16px;
-    border: 1px solid #ddd;
-}
-
-.panel p a {
-    color: #7a5a24;
-}
-
-fieldset {
-    margin: 0;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-}
-
+/* Barbero: servicios que realiza y su comisión */
 .opcion {
     display: flex;
     align-items: center;
+    gap: 14px;
+    min-height: 56px;
+}
+
+.opcion .icono {
+    color: var(--acento);
+}
+
+.servicio {
+    display: flex;
+    align-items: center;
     gap: 10px;
-    min-height: 44px;
+    border-top: 1px solid var(--borde);
+    padding: 6px 0;
 }
 
-.opcion input {
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    flex: none;
-    accent-color: #7a5a24;
+.servicio .opcion {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
+.servicio > input {
+    width: 112px;
+}
+
+/* Horario semanal */
 .dia {
     display: grid;
-    grid-template-columns: 140px 1fr;
+    grid-template-columns: 170px 1fr;
     align-items: start;
-    padding: 10px 0;
-    border-bottom: 1px solid #ddd;
+    padding: 12px 0;
+    border-top: 1px solid var(--borde);
+}
+
+.dia .opcion {
+    font-size: 20px;
 }
 
 .intervalos {
@@ -298,80 +512,21 @@ fieldset {
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 8px;
-    min-height: 44px;
+    gap: 10px;
+    min-height: 56px;
+    color: var(--suave);
 }
 
 .intervalo {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
-.secundario {
-    background: white;
-    color: #222;
-    border: 1px solid #767676;
-}
-
-.secundario:hover {
-    background: #eee;
-}
-
-.servicio {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.servicio .opcion {
-    flex: 1;
-}
-
-.servicio > input {
-    width: 110px;
-}
-
-.totales {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-    margin: 20px 0;
-}
-
-.totales dt {
-    color: #555;
-}
-
-.totales dd {
-    margin: 4px 0 0;
-    font-size: 26px;
-    font-weight: bold;
-}
-
-dialog {
-    width: min(480px, calc(100% - 32px));
-    padding: 24px;
-    border: none;
-    border-radius: 12px;
-}
-
-dialog::backdrop {
-    background: #000000a0;
-}
-
-dialog h2 {
-    margin-top: 0;
-}
-
-dialog button {
-    min-height: 44px;
-}
-
-dialog button[type="submit"] {
-    margin-top: 10px;
-    background: #7a5a24;
+.intervalo input {
+    width: 164px;
+    font-variant-numeric: tabular-nums;
 }
 
 .cierres {
@@ -381,12 +536,13 @@ dialog button[type="submit"] {
 }
 
 .cierres > li {
-    padding: 16px 0;
-    border-top: 1px solid #ddd;
+    padding: 20px 0;
+    border-top: 1px solid var(--borde);
 }
 
 .cierres > li > strong {
     display: block;
+    font-size: 20px;
 }
 
 .cierres > li > strong::first-letter {
@@ -394,33 +550,197 @@ dialog button[type="submit"] {
 }
 
 .cierres p {
-    margin: 6px 0 12px;
-}
-
-.cierres .aviso {
-    margin-bottom: 12px;
-}
-
-.cierres .aviso ul {
-    padding-left: 20px;
-}
-
-.cierres .aviso li {
-    padding: 6px 0;
-}
-
-.cierres .aviso a {
-    color: #7a5a24;
-}
-
-.cierres button {
-    min-height: 44px;
+    margin: 6px 0 14px;
+    color: var(--suave);
 }
 
 .aviso {
-    padding: 12px;
-    background: #fbf3e4;
-    border-radius: 6px;
+    margin-bottom: 16px;
+    padding: 16px;
+    border-radius: 14px;
+    background: #3d3118;
+}
+
+.aviso ul {
+    padding-left: 22px;
+}
+
+.aviso li {
+    padding: 6px 0;
+}
+
+/* Balance. Colores comprobados para daltonismo sobre este fondo */
+.panel {
+    --barberia: #c98500;
+    --comisiones: #3987e5;
+    --gastos: #d55181;
+}
+
+.totales {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px;
+    margin: 24px 0;
+}
+
+.totales .cobrado,
+.totales .grafico {
+    grid-column: 1 / -1;
+}
+
+.totales dt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--suave);
+}
+
+.totales dd {
+    margin: 2px 0 0;
+    font-size: 28px;
+    font-weight: 800;
+}
+
+.totales .cobrado dd {
+    font-size: 44px;
+    line-height: 1.1;
+}
+
+.totales div:not(.cobrado, .grafico) dt::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    background: var(--color);
+}
+
+.barberia { --color: var(--barberia); }
+.comisiones { --color: var(--comisiones); }
+.gastos { --color: var(--gastos); }
+
+.reparto {
+    display: flex;
+    gap: 2px;
+    height: 24px;
+}
+
+.reparto span {
+    flex-basis: 0;
+    min-width: 4px;
+    background: var(--color);
+}
+
+.reparto span:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.panel .lectura {
+    margin-bottom: 14px;
+}
+
+.columnas {
+    display: flex;
+    align-items: flex-end;
+    height: 200px;
+    margin-bottom: 72px;
+    border-bottom: 1px solid var(--borde);
+}
+
+.columna-dia {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+    height: 100%;
+}
+
+.columna-dia span {
+    width: calc(100% - 2px);
+    max-width: 24px;
+    border-radius: 4px 4px 0 0;
+    background: var(--barberia);
+}
+
+.columna-dia:hover {
+    background: var(--celda);
+}
+
+.columna-dia:hover span {
+    background: var(--acento);
+}
+
+.columna-dia[data-dia]::after {
+    content: attr(data-dia);
+    position: absolute;
+    top: calc(100% + 6px);
+    color: var(--suave);
+    font-size: 16px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
+}
+
+th, td {
+    padding: 14px 8px;
+    border-bottom: 1px solid var(--borde);
+    text-align: left;
+}
+
+th {
+    color: var(--suave);
+    font-weight: 650;
+}
+
+td:first-child {
+    font-weight: 700;
+}
+
+.link-reservas {
+    display: inline-block;
+    padding: 6px 0;
+    font-size: 20px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.qr {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin-bottom: 20px;
+    border-radius: var(--radio);
+}
+
+dialog {
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--hoja);
+    color: var(--texto);
+    overflow: auto;
+}
+
+dialog::backdrop {
+    background: #000000b8;
+}
+
+dialog h2 {
+    margin-bottom: 12px;
+    font-size: 26px;
+}
+
+dialog p {
+    margin-bottom: 20px;
 }
 
 @media (min-width: 701px) {
@@ -428,18 +748,72 @@ dialog button[type="submit"] {
     .cifras td:not(:first-child) {
         text-align: right;
     }
+
+    .tira {
+        grid-template-columns: repeat(8, 1fr);
+    }
 }
 
+/* En el celular cada renglón de una tabla se apila */
 @media (max-width: 700px) {
+    main {
+        padding-inline: 12px;
+    }
+
+    .panel {
+        padding: 20px 16px;
+    }
+
+    summary {
+        margin: -20px -16px;
+        padding-inline: 20px;
+    }
+
+    .acciones > * {
+        flex: 1 1 auto;
+    }
+
+    .ficha .acciones {
+        flex-basis: 100%;
+    }
+
+    .agenda thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .agenda tr,
+    .agenda td {
+        display: block;
+    }
+
+    .agenda tr {
+        padding: 14px 0;
+        border-bottom: 1px solid var(--borde);
+    }
+
+    .agenda td {
+        padding: 4px 0;
+        border: 0;
+    }
+
+    .agenda td:first-child {
+        font-size: 20px;
+    }
+
     .cifras td[data-titulo] {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         gap: 16px;
     }
 
     .cifras td[data-titulo]::before {
         content: attr(data-titulo);
+        color: var(--suave);
     }
 
     .dia {
@@ -447,6 +821,112 @@ dialog button[type="submit"] {
     }
 
     .intervalo input {
-        padding: 12px 6px;
+        flex: 1;
+        min-width: 124px;
+        padding-inline: 10px;
+    }
+}
+
+@media (min-width: 1000px) {
+    body {
+        padding: 0 0 0 256px;
+    }
+
+    header {
+        position: fixed;
+        inset: 0 auto 0 0;
+        flex-direction: column;
+        align-items: stretch;
+        width: 256px;
+        padding: 28px 16px;
+        background: var(--hoja);
+        overflow-y: auto;
+    }
+
+    header .logo {
+        width: 76px;
+        height: 76px;
+        margin-left: 12px;
+        border-radius: 20px;
+    }
+
+    header .logo .icono {
+        width: 36px;
+        height: 36px;
+    }
+
+    header h1 {
+        margin: 0 12px 12px;
+    }
+
+    header nav:not(.secciones) {
+        margin: 0;
+    }
+
+    .secciones,
+    #mas-secciones {
+        position: static;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    #mas {
+        display: none;
+    }
+
+    .secciones a,
+    .secciones #salir {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 14px;
+        min-height: 52px;
+        padding: 8px 14px;
+        background: none;
+        font-size: 18px;
+    }
+
+    #mas-secciones > a {
+        min-height: 52px;
+        background: none;
+        font-size: 18px;
+    }
+
+    .turno .acciones {
+        flex-basis: auto;
+        justify-content: flex-end;
+        max-width: 330px;
+        margin-left: auto;
+    }
+
+    .secciones a:hover,
+    .secciones #salir:hover {
+        background: var(--celda);
+    }
+
+    .secciones a[aria-current],
+    #mas-secciones > a[aria-current],
+    #mas-secciones > a:hover {
+        background: var(--celda);
+    }
+
+    main {
+        padding: 32px;
+    }
+
+    .panel {
+        padding: 32px;
+    }
+
+    summary {
+        margin: -32px;
+        padding-inline: 32px;
+    }
+
+    [open] > summary {
+        margin-bottom: 28px;
     }
 }

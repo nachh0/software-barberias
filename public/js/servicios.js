@@ -7,6 +7,8 @@ const pesos = new Intl.NumberFormat('es-AR', {
 let idEdicion = null;
 
 function mostrarFormulario(servicio) {
+    // Al agregar queda abierto, para cargar varios seguidos
+    if (servicio || idEdicion) el('panel-formulario').open = Boolean(servicio);
     idEdicion = servicio?.id ?? null;
     formulario.reset();
 
@@ -27,25 +29,27 @@ function mostrarFormulario(servicio) {
 async function cargar() {
     const servicios = await consultar('/api/servicios');
     const lista = el('lista');
-    lista.replaceChildren();
-
-    if (servicios.length === 0) {
-        filaVacia(lista, 4, 'Todavía no hay servicios. Agregá el primero arriba.');
-    }
-
-    for (const servicio of servicios) {
-        const fila = lista.insertRow();
-        fila.insertCell().textContent = servicio.nombre;
-        fila.insertCell().textContent = pesos.format(servicio.precio);
-        fila.insertCell().textContent = `${servicio.duracion} min`;
-        fila.insertCell().append(
+    lista.replaceChildren(...servicios.map((servicio) => nodo('li', 'ficha',
+        iconoServicio(servicio.nombre),
+        nodo('div', 'quien',
+            nodo('strong', 'nombre', servicio.nombre),
+            nodo('div', 'detalle',
+                nodo('span', 'precio', pesos.format(servicio.precio)),
+                nodo('span', 'dato', icono('reloj'), `${servicio.duracion} min`)
+            )),
+        nodo('div', 'acciones',
             crearBoton('Editar', `Editar ${servicio.nombre}`, () => {
                 mensaje.textContent = '';
                 mostrarFormulario(servicio);
             }),
             crearBoton('Eliminar', `Eliminar ${servicio.nombre}`,
-                (evento) => eliminar(servicio, evento.target), 'eliminar')
-        );
+                (evento) => eliminar(servicio, evento.currentTarget),
+                'eliminar'))
+    )));
+
+    if (servicios.length === 0) {
+        listaVacia(lista, 'tijera',
+            'Todavía no hay servicios. Agregá el primero arriba.');
     }
 }
 
