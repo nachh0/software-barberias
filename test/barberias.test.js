@@ -440,3 +440,45 @@ test('nombre y logo de la barbería', async () => {
         (await pedir('GET', `/api/barberia/publica?barberia=${slug}`)).datos,
         { nombre: 'Nueva', slug, tiene_logo: true });
 });
+
+test('el cliente cancela con su celular', async () => {
+    const uno = await armar('cancela-uno');
+    const dos = await armar('cancela-dos');
+    await reservar(uno.slug, uno);
+    await reservar(uno.slug, uno, '09:30');
+    await reservar(dos.slug, dos);
+
+    const accion = (nombre, slug, datos) =>
+        pedir('POST', `/api/turnos/${nombre}?barberia=${slug}`, { datos });
+    const buscar = (telefono, slug = uno.slug) =>
+        accion('buscar', slug, { telefono });
+    const cancelar = (turno_id, telefono = '1155550000', slug = uno.slug) =>
+        accion('cancelar', slug, { turno_id, telefono });
+
+    // Encuentra el número escrito de otra forma, y no revela el nombre
+    const { datos: turnos } = await buscar('+54 9 11 5555-0000');
+    assert.deepEqual(turnos.map((t) => t.hora), ['09:00', '09:30']);
+    assert.deepEqual(Object.keys(turnos[0]),
+        ['id', 'fecha', 'hora', 'servicio', 'barbero']);
+    assert.deepEqual((await buscar('1155550001')).datos, []);
+    assert.equal((await buscar('123')).estado, 400);
+    assert.equal((await buscar(undefined)).estado, 400);
+
+    // Ni otro celular ni otra barbería pueden cancelarlo
+    const [{ id }, { id: segundo }] = turnos;
+    assert.equal((await cancelar(id, '1155550001')).estado, 409);
+    assert.equal((await cancelar(id, '1155550000', dos.slug)).estado, 409);
+    assert.equal((await cancelar('x')).estado, 400);
+
+    // Cancela uno solo, una vez, y libera el horario
+    assert.equal((await cancelar(id)).estado, 200);
+    assert.equal((await cancelar(id)).estado, 409);
+    assert.deepEqual((await buscar('1155550000')).datos.map((t) => t.id), [segundo]);
+    assert.equal((await buscar('1155550000', dos.slug)).datos.length, 1);
+    assert.equal((await reservar(uno.slug, uno)).estado, 201);
+
+    // Un turno que ya empezó no se cancela
+    await pool.query(
+        "UPDATE turnos SET fecha_hora = '2020-01-06 09:00' WHERE id = $1", [segundo]);
+    assert.equal((await cancelar(segundo)).estado, 409);
+});

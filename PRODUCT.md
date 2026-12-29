@@ -49,6 +49,7 @@ Reglas del producto:
 - El público solo ve barberos activos, con algún servicio y con horario cargado.
 - Los intervalos de atención de un mismo día no pueden superponerse.
 - Al vencer la clave mensual se bloquean el panel, la agenda de los barberos y las reservas. Los datos se conservan.
+- El cliente cancela sin cuenta desde el link de reservas: pone su celular, ve sus próximos turnos y elige cuál cancelar, hasta la hora de inicio.
 
 Terminología de la interfaz: turno (no «cita»), barbero, servicio, cliente, dueño, horario de atención.
 
@@ -56,7 +57,6 @@ Decisiones abiertas:
 
 - Si hace falta la base central. Hoy todas las barberías comparten una base y solo existe la conexión.
 - Cómo se representa al dueño que también atiende. Hoy los permisos de dueño y barbero son excluyentes.
-- Cómo cambia un turno el cliente. Para cancelar se decidió: un botón en la web donde pone su celular; falta construirlo.
 
 ## Brand Commitments
 
