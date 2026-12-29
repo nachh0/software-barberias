@@ -14,6 +14,7 @@ const PgSession = require('connect-pg-simple')(session);
 const authRoutes = require('./routes/auth');
 const usuariosRoutes = require('./routes/usuarios');
 const barberiaRoutes = require('./routes/barberia');
+const balanceRoutes = require('./routes/balance');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -80,6 +81,7 @@ app.use('/api/turnos', turnosRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/barberia', barberiaRoutes);
+app.use('/api/balance', balanceRoutes);
 
 // Responder los errores no previstos en JSON y sin detalles internos
 app.use((error, req, res, next) => {

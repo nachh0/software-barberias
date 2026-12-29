@@ -12,6 +12,9 @@ const serviciosValidos = (servicios) => servicios === undefined ||
         (id) => Number.isInteger(id) && id > 0 && id <= 2147483647
     ));
 
+const comisionValida = (comision) => comision === undefined ||
+    (typeof comision === 'number' && comision >= 0 && comision <= 100);
+
 // Reemplaza los servicios que realiza; sin lista, no los toca
 async function guardarServicios(db, barberoId, barberiaId, servicios) {
     if (servicios === undefined) return;
@@ -72,29 +75,34 @@ exports.obtenerBarberos = async (req, res) => {
 
 // Registrar un barbero
 exports.crearBarbero = async (req, res) => {
-    const { nombre, apellido, telefono, servicios } = req.body || {};
+    const {
+        nombre, apellido, telefono, servicios, comision
+    } = req.body || {};
 
     if (
         typeof nombre !== 'string' || !nombre.trim() ||
         typeof apellido !== 'string' || !apellido.trim() ||
-        !serviciosValidos(servicios)
+        !serviciosValidos(servicios) ||
+        !comisionValida(comision)
     ) {
         return res.status(400).json({
-            error: 'Revisá el nombre, el apellido y los servicios'
+            error: 'Revisá el nombre, el apellido, los servicios y la comisión'
         });
     }
 
     try {
         const barbero = await pool.enTransaccion(async (db) => {
             const { rows: [creado] } = await db.query(
-                `INSERT INTO barberos (nombre, apellido, telefono, barberia_id)
-                 VALUES ($1, $2, $3, $4)
+                `INSERT INTO barberos
+                     (nombre, apellido, telefono, barberia_id, comision)
+                 VALUES ($1, $2, $3, $4, $5)
                  RETURNING *`,
                 [
                     nombre.trim(),
                     apellido.trim(),
                     telefono || null,
-                    req.barberia.id
+                    req.barberia.id,
+                    comision ?? null
                 ]
             );
             await guardarServicios(db, creado.id, req.barberia.id, servicios);
@@ -110,13 +118,16 @@ exports.crearBarbero = async (req, res) => {
 // Modificar un barbero
 exports.actualizarBarbero = async (req, res) => {
     const { id } = req.params;
-    const { nombre, apellido, telefono, activo, servicios } = req.body || {};
+    const {
+        nombre, apellido, telefono, activo, servicios, comision
+    } = req.body || {};
 
     if (
         typeof nombre !== 'string' || !nombre.trim() ||
         typeof apellido !== 'string' || !apellido.trim() ||
         typeof activo !== 'boolean' ||
-        !serviciosValidos(servicios)
+        !serviciosValidos(servicios) ||
+        !comisionValida(comision)
     ) {
         return res.status(400).json({
             error: 'Datos del barbero inválidos'
@@ -130,7 +141,8 @@ exports.actualizarBarbero = async (req, res) => {
                  SET nombre = $1,
                      apellido = $2,
                      telefono = $3,
-                     activo = $4
+                     activo = $4,
+                     comision = COALESCE($7, comision)
                  WHERE id = $5 AND barberia_id = $6
                  RETURNING *`,
                 [
@@ -139,12 +151,22 @@ exports.actualizarBarbero = async (req, res) => {
                     telefono || null,
                     activo,
                     id,
-                    req.barberia.id
+                    req.barberia.id,
+                    comision ?? null
                 ]
             );
 
             if (guardado) {
                 await guardarServicios(db, id, req.barberia.id, servicios);
+
+                // El primer porcentaje vale también para los turnos que se
+                // completaron sin ninguno; los demás conservan el suyo
+                await db.query(
+                    `UPDATE turnos SET comision = $1
+                     WHERE barbero_id = $2 AND estado = 'completado'
+                       AND comision IS NULL`,
+                    [guardado.comision, id]
+                );
             }
             return guardado;
         });

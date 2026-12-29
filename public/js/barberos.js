@@ -16,6 +16,8 @@ function mostrarFormulario(barbero) {
         el('nombre').value = barbero.nombre;
         el('apellido').value = barbero.apellido;
         el('telefono').value = barbero.telefono || '';
+        el('comision').value =
+            barbero.comision === null ? '' : Number(barbero.comision);
         el('nombre').focus();
     }
 
@@ -58,7 +60,7 @@ async function cargarLista() {
     lista.replaceChildren();
 
     if (barberos.length === 0) {
-        filaVacia(lista, 5, 'Todavía no hay barberos. Agregá el primero arriba.');
+        filaVacia(lista, 6, 'Todavía no hay barberos. Agregá el primero arriba.');
     }
 
     for (const barbero of barberos) {
@@ -69,6 +71,9 @@ async function cargarLista() {
         fila.insertCell().textContent = servicios
             .filter((s) => barbero.servicios.includes(s.id))
             .map((s) => s.nombre).join(', ') || 'Sin servicios';
+        fila.insertCell().textContent = barbero.comision === null
+            ? 'Sin comisión cargada'
+            : `Comisión: ${Number(barbero.comision).toLocaleString('es-AR')} %`;
         mostrarEstado(fila.insertCell(), barbero);
 
         fila.insertCell().append(
@@ -134,6 +139,7 @@ formulario.addEventListener('submit', (evento) => {
                 nombre: el('nombre').value,
                 apellido: el('apellido').value,
                 telefono: el('telefono').value.trim(),
+                comision: Number(el('comision').value),
                 activo: enEdicion?.activo ?? true,
                 servicios: [...elegidos].map((casilla) => Number(casilla.value))
             }

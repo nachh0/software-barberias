@@ -107,6 +107,9 @@ before(async () => {
         INSERT INTO servicios (nombre, precio, duracion) VALUES ('Corte', 1, 30);
         INSERT INTO turnos (cliente_id, barbero_id, servicio_id, fecha_hora)
             VALUES (1, 1, 1, '${LUNES} 09:00');
+        INSERT INTO turnos
+            (cliente_id, barbero_id, servicio_id, fecha_hora, estado)
+            VALUES (1, 1, 1, '2020-01-06 09:00', 'completado');
     `);
     await pool.query(
         `INSERT INTO usuarios (nombre_usuario, password_hash, rol)
@@ -132,6 +135,10 @@ test('el dueño anterior conserva su acceso y sus datos', async () => {
     assert.equal((await pedir('GET', '/api/clientes', { cookie })).datos[0].nombre, 'Viejo');
     assert.equal(
         (await pedir('GET', `/api/turnos?fecha=${LUNES}`, { cookie })).datos.length, 1);
+    // Lo completado antes de las comisiones entra con el precio del servicio
+    const { datos: { total } } =
+        await pedir('GET', '/api/balance?mes=2020-01', { cookie });
+    assert.deepEqual(total, { turnos: 1, cobrado: 1, comisiones: 0, barberia: 1 });
 });
 
 test('la clave es obligatoria y sirve una sola vez', async () => {
@@ -299,6 +306,82 @@ test('horario semanal de los barberos', async () => {
     // Una semana vacía deja al barbero sin atender
     assert.equal(await guardar([a.barbero.id], []), 200);
     assert.equal((await reservar(a.slug, a)).estado, 409);
+});
+
+test('comisiones y balance', async () => {
+    const a = await armar('ba');
+    const b = await armar('bb');
+    const ver = async (filtro, cookie = a.cookie) =>
+        (await pedir('GET', `/api/balance?${filtro}`, { cookie })).datos;
+    const comision = async (valor, cookie = a.cookie) => (await pedir('PUT',
+        `/api/barberos/${a.barbero.id}`,
+        { cookie, datos: { ...PERSONA, activo: true, comision: valor } })).estado;
+    const precio = (valor) => pedir('PUT', `/api/servicios/${a.servicio.id}`,
+        { cookie: a.cookie, datos: { nombre: 'Corte', precio: valor, duracion: 30 } });
+    const completar = async (horario) => {
+        assert.equal((await reservar(a.slug, a, horario)).estado, 201);
+        const { datos } = await pedir('GET', `/api/turnos?fecha=${LUNES}`,
+            { cookie: a.cookie });
+        const { id } = datos.find((t) =>
+            t.hora === horario && t.estado === 'pendiente');
+        for (const estado of ['confirmado', 'completado']) {
+            assert.equal((await pedir('PATCH', `/api/turnos/${id}/estado`,
+                { cookie: a.cookie, datos: { estado } })).estado, 200);
+        }
+        return id;
+    };
+
+    for (const valor of [-1, 101, '40', null]) {
+        assert.equal(await comision(valor), 400);
+    }
+    for (const filtro of ['', 'fecha=2030-02-31', 'mes=2030-13']) {
+        assert.equal((await pedir('GET', `/api/balance?${filtro}`,
+            { cookie: a.cookie })).estado, 400);
+    }
+    assert.deepEqual(await ver(`fecha=${LUNES}`), {
+        total: { turnos: 0, cobrado: 0, comisiones: 0, barberia: 0 },
+        barberos: [], dias: [], sin_completar: []
+    });
+
+    // Sin porcentaje avisa; el primero que se carga vale para lo ya completado
+    await precio(99.99);
+    const primero = await completar('09:00');
+    assert.equal((await ver(`fecha=${LUNES}`)).barberos[0].falta_comision, true);
+    assert.equal(await comision(50, b.cookie), 404);
+    assert.equal(await comision(33.33), 200);
+    const uno = { turnos: 1, cobrado: 99.99, comisiones: 33.33, barberia: 66.66 };
+    assert.deepEqual((await ver(`fecha=${LUNES}`)).barberos,
+        [{ barbero: 'Ana Paz', falta_comision: false, ...uno }]);
+
+    // Un cambio de precio o de porcentaje no toca lo anterior
+    await precio(200);
+    assert.equal(await comision(undefined), 200);
+    assert.equal(await comision(50), 200);
+    assert.deepEqual((await ver(`fecha=${LUNES}`)).total, uno);
+    await completar('09:30');
+    const dos = { turnos: 2, cobrado: 299.99, comisiones: 133.33, barberia: 166.66 };
+    assert.deepEqual((await ver(`fecha=${LUNES}`)).total, dos);
+
+    // El mes suma sus días y nada de los meses vecinos
+    await pool.query(
+        "UPDATE turnos SET fecha_hora = '2030-01-31 23:30' WHERE id = $1", [primero]);
+    const mes = await ver('mes=2030-01');
+    assert.deepEqual(mes.total, dos);
+    assert.deepEqual(mes.dias.map((d) => [d.fecha, d.cobrado]),
+        [[LUNES, 200], ['2030-01-31', 99.99]]);
+    assert.equal((await ver('mes=2030-02')).total.turnos, 0);
+    assert.equal((await ver('mes=2030-01', b.cookie)).total.turnos, 0);
+
+    // Lo que pasó sin completarse no suma, pero se avisa; lo cancelado, no
+    await reservar(a.slug, a, '09:00');
+    await pool.query(`UPDATE turnos SET fecha_hora = '2020-01-06 09:00'
+        WHERE barbero_id = $1 AND estado = 'pendiente'`, [a.barbero.id]);
+    assert.deepEqual((await ver('mes=2020-01')).sin_completar, ['2020-01-06']);
+    assert.equal((await ver('mes=2020-01')).total.turnos, 0);
+    await pool.query("UPDATE turnos SET estado = 'cancelado' WHERE barbero_id = $1",
+        [a.barbero.id]);
+    assert.deepEqual((await ver('mes=2020-01')).sin_completar, []);
+    assert.equal((await ver('mes=2030-01')).total.turnos, 0);
 });
 
 test('la clave vencida bloquea panel y reservas hasta renovar', async () => {
