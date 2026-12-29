@@ -122,3 +122,25 @@ button:disabled {
         font-size: 26px;
     }
 }
+
+[hidden] {
+    display: none !important;
+}
+
+.logo {
+    display: block;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 16px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: white;
+}
+
+.contenedor > .enlace {
+    margin: 20px 0 0;
+}
+
+.enlace a {
+    color: #d4af37;
+}

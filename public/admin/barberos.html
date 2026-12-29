@@ -6,16 +6,19 @@
     <title>Barbería | Barberos</title>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/barberos.js" defer></script>
+    <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
     <header>
-        <h1>Software de Barbería</h1>
+        <img id="logo" class="logo" alt="" hidden>
+        <h1 id="nombre-barberia">Software de Barbería</h1>
         <p>Panel de gestión</p>
         <nav aria-label="Secciones">
             <a href="/admin/">Turnos</a>
             <a href="/">Clientes</a>
             <a href="/admin/barberos.html" aria-current="page">Barberos</a>
+            <a href="/admin/barberia.html">Mi barbería</a>
             <button type="button" id="salir">Cerrar sesión</button>
         </nav>
     </header>

@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "test": "node --test test/",
-    "crear-dueno": "node crear-dueno.js"
+    "test": "node --test \"test/*.test.js\"",
+    "clave": "node scripts/generar-clave.js",
+    "contrasena": "node scripts/restablecer-contrasena.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

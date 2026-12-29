@@ -1,6 +1,40 @@
 const bcrypt = require('bcrypt');
 const pool = require('../config/db');
 
+// Abrir la sesión de un usuario ya verificado
+function abrirSesion(req, res, usuario) {
+    req.session.regenerate((error) => {
+        if (error) {
+            return res.status(500).json({
+                error: 'No se pudo iniciar la sesión'
+            });
+        }
+
+        req.session.usuario = {
+            id: usuario.id,
+            nombre_usuario: usuario.nombre_usuario,
+            rol: usuario.rol,
+            barbero_id: usuario.barbero_id,
+            barberia_id: usuario.barberia_id
+        };
+
+        req.session.save((error) => {
+            if (error) {
+                return res.status(500).json({
+                    error: 'No se pudo guardar la sesión'
+                });
+            }
+
+            res.json({
+                mensaje: 'Sesión iniciada',
+                usuario: req.session.usuario
+            });
+        });
+    });
+}
+
+exports.abrirSesion = abrirSesion;
+
 // Iniciar sesión
 exports.login = async (req, res) => {
     const { nombre_usuario, password } = req.body || {};
@@ -19,7 +53,7 @@ exports.login = async (req, res) => {
     try {
         const resultado = await pool.query(`
             SELECT u.id, u.nombre_usuario, u.password_hash,
-                   u.rol, u.barbero_id
+                   u.rol, u.barbero_id, u.barberia_id
             FROM usuarios u
             LEFT JOIN barberos b ON b.id = u.barbero_id
             WHERE u.nombre_usuario = $1 AND u.activo
@@ -45,34 +79,7 @@ exports.login = async (req, res) => {
             });
         }
 
-        req.session.regenerate((error) => {
-            if (error) {
-                return res.status(500).json({
-                    error: 'No se pudo iniciar la sesión'
-                });
-            }
-
-            req.session.usuario = {
-                id: usuario.id,
-                nombre_usuario: usuario.nombre_usuario,
-                rol: usuario.rol,
-                barbero_id: usuario.barbero_id
-            };
-
-            req.session.save((error) => {
-                if (error) {
-                    return res.status(500).json({
-                        error: 'No se pudo guardar la sesión'
-                    });
-                }
-
-                res.json({
-                    mensaje: 'Sesión iniciada',
-                    usuario: req.session.usuario
-                });
-            });
-        });
-
+        abrirSesion(req, res, usuario);
     } catch (error) {
         console.error('Error de login:', error.message);
 
@@ -105,4 +112,4 @@ exports.logout = (req, res) => {
         res.clearCookie('barberia.sid');
         res.json({ mensaje: 'Sesión cerrada' });
     });
-};
+};

@@ -15,7 +15,7 @@ async function llamar(accion, req) {
         status(codigo) { this.codigo = codigo; return this; },
         json(datos) { this.datos = datos; }
     };
-    await accion(req, res);
+    await accion({ barberia: { id: 1 }, ...req }, res);
     return res;
 }
 
@@ -30,13 +30,16 @@ test('reserva sin cuenta', async (t) => {
 
     await db.query('BEGIN');
     await db.query('SET LOCAL search_path TO pg_temp');
-    await db.query(fs.readFileSync(
-        path.join(__dirname, '../database/schema.sql'), 'utf8'
-    ));
+    const migraciones = path.join(__dirname, '../database/migraciones');
+    for (const archivo of fs.readdirSync(migraciones).sort()) {
+        await db.query(fs.readFileSync(path.join(migraciones, archivo), 'utf8'));
+    }
     await db.query(`
-        INSERT INTO barberos (nombre, apellido) VALUES ('Ana', 'A');
-        INSERT INTO servicios (nombre, precio, duracion)
-            VALUES ('Corte', 1, 30), ('Completo', 1, 60), ('Otro', 1, 30);
+        INSERT INTO barberias (nombre, slug, activa_hasta)
+            VALUES ('Uno', 'uno', NOW() + INTERVAL '1 day');
+        INSERT INTO barberos (nombre, apellido, barberia_id) VALUES ('Ana', 'A', 1);
+        INSERT INTO servicios (nombre, precio, duracion, barberia_id)
+            VALUES ('Corte', 1, 30, 1), ('Completo', 1, 60, 1), ('Otro', 1, 30, 1);
         INSERT INTO barbero_servicio VALUES (1, 1), (1, 2);
         INSERT INTO horarios_barberos
             (barbero_id, dia_semana, hora_inicio, hora_fin)
@@ -87,7 +90,7 @@ test('reserva sin cuenta', async (t) => {
     const { rows } = await db.query('SELECT nombre, telefono FROM clientes');
     assert.deepEqual(rows, [{ nombre: 'Juan', telefono: '1155550000' }]);
 
-    const DUENO = { usuario: { rol: 'dueno' } };
+    const DUENO = { usuario: { rol: 'dueno', barberia_id: 1 } };
     const listar = async (query, session = DUENO) => (await llamar(
         turnos.listarTurnos, { query, session }
     )).datos.map((turno) => `${turno.hora} ${turno.cliente} ${turno.estado}`);
@@ -100,7 +103,9 @@ test('reserva sin cuenta', async (t) => {
     assert.deepEqual(await listar({ fecha: '2030-01-08' }), []);
 
     // Cada barbero ve solo lo suyo y pierde el acceso al desactivarse
-    const barbero = (barbero_id) => ({ usuario: { rol: 'barbero', barbero_id } });
+    const barbero = (barbero_id) => ({
+        usuario: { rol: 'barbero', barbero_id, barberia_id: 1 }
+    });
     assert.equal((await listar({ fecha: LUNES }, barbero(1))).length, 2);
     assert.deepEqual(await listar({ fecha: LUNES }, barbero(2)), []);
     assert.deepEqual(await listar({}, barbero(2)), []);

@@ -5,7 +5,12 @@ const express = require('express');
 // Base simulada: la prueba nunca toca la real
 const pool = require('../config/db');
 let ultimaConsulta;
+let claveVigente = true;
 pool.query = async (sql) => {
+    if (sql.includes('FROM barberias')) {
+        return { rows: [{ id: 1, activa: claveVigente }] };
+    }
+
     ultimaConsulta = sql;
     return { rows: [], rowCount: 1 };
 };
@@ -14,7 +19,7 @@ const app = express();
 app.use(express.json());
 app.use((req, res, next) => {
     const rol = req.get('x-rol');
-    req.session = rol ? { usuario: { rol } } : {};
+    req.session = rol ? { usuario: { rol, barberia_id: 1 } } : {};
     next();
 });
 for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios']) {
@@ -50,10 +55,26 @@ test('permisos de la API', async (t) => {
     assert.equal(await pedir('GET', '/turnos'), 401);
     assert.equal(await pedir('GET', '/turnos', 'dueno'), 200);
 
-    assert.equal(await pedir('GET', '/servicios'), 200);
-    assert.equal(await pedir('GET', '/barberos'), 200);
+    // El público entra con el link de una barbería
+    assert.equal(await pedir('GET', '/servicios'), 401);
+    assert.equal(await pedir('GET', '/servicios?barberia=a'), 200);
+    assert.equal(await pedir('GET', '/barberos?barberia=a'), 200);
+    assert.doesNotMatch(ultimaConsulta, /\*|telefono/);
+
+    // Un dueño que mira el link de otra barbería es público
+    await pedir('GET', '/barberos?barberia=a', 'dueno');
     assert.doesNotMatch(ultimaConsulta, /\*|telefono/);
 
     await pedir('GET', '/barberos', 'dueno');
     assert.match(ultimaConsulta, /\*/);
+
+    // Con la clave vencida no entra nadie, tampoco a reservar
+    claveVigente = false;
+    for (const [metodo, ruta] of [
+        ...privadas, ['GET', '/turnos'],
+        ['GET', '/barberos?barberia=a'], ['GET', '/servicios?barberia=a'],
+        ['GET', '/turnos/disponibles?barberia=a'], ['POST', '/turnos?barberia=a']
+    ]) {
+        assert.equal(await pedir(metodo, ruta, 'dueno'), 402, `${metodo} ${ruta}`);
+    }
 });

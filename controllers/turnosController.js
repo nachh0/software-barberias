@@ -8,6 +8,7 @@ const SQL_DISPONIBLES = `
     FROM barberos b
     JOIN barbero_servicio bs ON bs.barbero_id = b.id
     JOIN servicios s ON s.id = bs.servicio_id
+        AND s.barberia_id = b.barberia_id
     JOIN horarios_barberos h ON h.barbero_id = b.id
         AND h.dia_semana = EXTRACT(DOW FROM $3::date)
     CROSS JOIN LATERAL generate_series(
@@ -16,6 +17,7 @@ const SQL_DISPONIBLES = `
         INTERVAL '30 minutes'
     ) AS inicio
     WHERE b.id = $1 AND s.id = $2 AND b.activo
+      AND b.barberia_id = $4
       AND inicio > NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
       AND NOT EXISTS (
           SELECT 1 FROM turnos t
@@ -34,9 +36,11 @@ const SQL_DISPONIBLES = `
     ORDER BY inicio
 `;
 
-async function buscarDisponibles(db, barberoId, servicioId, fecha) {
+async function buscarDisponibles(
+    db, barberiaId, barberoId, servicioId, fecha
+) {
     const { rows } = await db.query(
-        SQL_DISPONIBLES, [barberoId, servicioId, fecha]
+        SQL_DISPONIBLES, [barberoId, servicioId, fecha, barberiaId]
     );
 
     return rows.map((fila) => fila.hora);
@@ -68,9 +72,11 @@ exports.obtenerDisponibles = async (req, res) => {
 
     try {
         const ofrece = await pool.query(
-            `SELECT 1 FROM barbero_servicio
-             WHERE barbero_id = $1 AND servicio_id = $2`,
-            [barberoId, servicioId]
+            `SELECT 1 FROM barbero_servicio bs
+             JOIN barberos b ON b.id = bs.barbero_id
+             WHERE bs.barbero_id = $1 AND bs.servicio_id = $2
+               AND b.barberia_id = $3`,
+            [barberoId, servicioId, req.barberia.id]
         );
 
         if (ofrece.rows.length === 0) {
@@ -79,7 +85,9 @@ exports.obtenerDisponibles = async (req, res) => {
             });
         }
 
-        res.json(await buscarDisponibles(pool, barberoId, servicioId, fecha));
+        res.json(await buscarDisponibles(
+            pool, req.barberia.id, barberoId, servicioId, fecha
+        ));
     } catch (error) {
         console.error('Error al buscar horarios:', error.message);
         res.status(500).json({
@@ -120,6 +128,7 @@ exports.crearTurno = async (req, res) => {
         });
     }
 
+    const barberiaId = req.barberia.id;
     let db;
 
     try {
@@ -128,11 +137,13 @@ exports.crearTurno = async (req, res) => {
 
         // Bloquear al barbero evita dos reservas simultáneas del mismo horario
         await db.query(
-            'SELECT id FROM barberos WHERE id = $1 FOR UPDATE', [barbero_id]
+            `SELECT id FROM barberos
+             WHERE id = $1 AND barberia_id = $2 FOR UPDATE`,
+            [barbero_id, barberiaId]
         );
 
         const libres = await buscarDisponibles(
-            db, barbero_id, servicio_id, fecha
+            db, barberiaId, barbero_id, servicio_id, fecha
         );
 
         if (!libres.includes(horario)) {
@@ -148,10 +159,11 @@ exports.crearTurno = async (req, res) => {
              FROM turnos t
              JOIN clientes c ON c.id = t.cliente_id
              WHERE regexp_replace(c.telefono, '\\D', '', 'g') = $1
+               AND t.barberia_id = $2
                AND t.estado IN ('pendiente', 'confirmado')
                AND t.fecha_hora > NOW() AT TIME ZONE
                    'America/Argentina/Buenos_Aires'`,
-            [celular]
+            [celular, barberiaId]
         );
 
         if (activos >= 3) {
@@ -166,9 +178,10 @@ exports.crearTurno = async (req, res) => {
         const existente = await db.query(
             `SELECT id FROM clientes
              WHERE regexp_replace(telefono, '\\D', '', 'g') = $1
+               AND barberia_id = $3
                AND LOWER(TRIM(nombre || ' ' || apellido)) = LOWER($2)
              ORDER BY id LIMIT 1`,
-            [celular, nombreLimpio]
+            [celular, nombreLimpio, barberiaId]
         );
 
         let clienteId = existente.rows[0]?.id;
@@ -176,19 +189,19 @@ exports.crearTurno = async (req, res) => {
         if (!clienteId) {
             const [primero, ...resto] = nombreLimpio.split(' ');
             const nuevo = await db.query(
-                `INSERT INTO clientes (nombre, apellido, telefono)
-                 VALUES ($1, $2, $3)
+                `INSERT INTO clientes (nombre, apellido, telefono, barberia_id)
+                 VALUES ($1, $2, $3, $4)
                  RETURNING id`,
-                [primero, resto.join(' '), celular]
+                [primero, resto.join(' '), celular, barberiaId]
             );
             clienteId = nuevo.rows[0].id;
         }
 
         await db.query(
             `INSERT INTO turnos
-                 (cliente_id, barbero_id, servicio_id, fecha_hora)
-             VALUES ($1, $2, $3, $4::date + $5::time)`,
-            [clienteId, barbero_id, servicio_id, fecha, horario]
+                 (cliente_id, barbero_id, servicio_id, fecha_hora, barberia_id)
+             VALUES ($1, $2, $3, $4::date + $5::time, $6)`,
+            [clienteId, barbero_id, servicio_id, fecha, horario, barberiaId]
         );
 
         await db.query('COMMIT');
@@ -227,13 +240,18 @@ exports.listarTurnos = async (req, res) => {
              JOIN clientes c ON c.id = t.cliente_id
              JOIN servicios s ON s.id = t.servicio_id
              JOIN barberos b ON b.id = t.barbero_id
-             WHERE ($2::int IS NULL OR t.barbero_id = $2)
+             WHERE t.barberia_id = $3
+               AND ($2::int IS NULL OR t.barbero_id = $2)
                AND (t.fecha_hora::date = $1::date
                 OR ($1::date IS NULL AND t.estado = 'pendiente'
                     AND t.fecha_hora::date >= (NOW() AT TIME ZONE
                         'America/Argentina/Buenos_Aires')::date))
              ORDER BY t.fecha_hora, barbero`,
-            [fecha ?? null, rol === 'dueno' ? null : barbero_id]
+            [
+                fecha ?? null,
+                rol === 'dueno' ? null : barbero_id,
+                req.barberia.id
+            ]
         );
 
         res.json(rows.map((turno) => ({
@@ -265,8 +283,8 @@ exports.cambiarEstado = async (req, res) => {
     try {
         const { rowCount } = await pool.query(
             `UPDATE turnos SET estado = $1
-             WHERE id = $2 AND estado = ANY($3)`,
-            [estado, id, CAMBIOS.get(estado)]
+             WHERE id = $2 AND estado = ANY($3) AND barberia_id = $4`,
+            [estado, id, CAMBIOS.get(estado), req.barberia.id]
         );
 
         if (rowCount === 0) {

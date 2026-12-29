@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear mi barbería</title>
+    <link rel="stylesheet" href="/css/reservas.css">
+    <script src="/js/registro.js" defer></script>
+</head>
+<body>
+
+    <main class="contenedor">
+        <h1>Crear mi barbería</h1>
+
+        <form id="formRegistro" method="post">
+            <label for="clave">Clave de activación</label>
+            <input type="text" id="clave" autocomplete="off" maxlength="40"
+                   placeholder="XXXX-XXXX-XXXX-XXXX" required>
+
+            <label for="nombre">Nombre de la barbería</label>
+            <input type="text" id="nombre" maxlength="100" required>
+
+            <label for="usuario">Usuario</label>
+            <input type="text" id="usuario" autocomplete="username"
+                   autocapitalize="none" maxlength="50" required>
+
+            <label for="password">Contraseña (mínimo 10 caracteres)</label>
+            <input type="password" id="password"
+                   autocomplete="new-password" minlength="10" required>
+
+            <button type="submit">Crear barbería</button>
+        </form>
+
+        <p id="mensaje" role="status"></p>
+        <p class="enlace"><a href="/login.html">Ya tengo cuenta</a></p>
+    </main>
+
+</body>
+</html>

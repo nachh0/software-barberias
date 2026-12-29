@@ -6,8 +6,9 @@ exports.obtenerHorarios = async (req, res) => {
         const resultado = await pool.query(`
             SELECT id, dia_semana, hora_apertura, hora_cierre
             FROM horarios_atencion
+            WHERE barberia_id = $1
             ORDER BY dia_semana, hora_apertura
-        `);
+        `, [req.barberia.id]);
 
         res.json(resultado.rows);
 
@@ -73,17 +74,21 @@ exports.guardarHorarios = async (req, res) => {
         await cliente.query('BEGIN');
 
         // Reemplazar la configuración semanal anterior
-        await cliente.query('DELETE FROM horarios_atencion');
+        await cliente.query(
+            'DELETE FROM horarios_atencion WHERE barberia_id = $1',
+            [req.barberia.id]
+        );
 
         for (const h of horarios) {
             await cliente.query(`
                 INSERT INTO horarios_atencion
-                    (dia_semana, hora_apertura, hora_cierre)
-                VALUES ($1, $2, $3)
+                    (dia_semana, hora_apertura, hora_cierre, barberia_id)
+                VALUES ($1, $2, $3, $4)
             `, [
                 h.dia_semana,
                 h.hora_apertura,
-                h.hora_cierre
+                h.hora_cierre,
+                req.barberia.id
             ]);
         }
 
@@ -107,4 +112,4 @@ exports.guardarHorarios = async (req, res) => {
     } finally {
         if (cliente) cliente.release();
     }
-};
+};

@@ -11,8 +11,9 @@ exports.obtenerBarberos = async (req, res) => {
                     u.nombre_usuario
              FROM barberos b
              LEFT JOIN usuarios u ON u.barbero_id = b.id
-             WHERE b.activo
-             ORDER BY barbero`
+             WHERE b.activo AND b.barberia_id = $1
+             ORDER BY barbero`,
+            [req.barberia.id]
         );
 
         res.json(rows);
@@ -39,13 +40,15 @@ exports.guardarBarbero = async (req, res) => {
 
     try {
         const { rowCount } = await pool.query(
-            `INSERT INTO usuarios (nombre_usuario, password_hash, rol, barbero_id)
-             SELECT $2, $3, 'barbero', id FROM barberos WHERE id = $1 AND activo
+            `INSERT INTO usuarios
+                 (nombre_usuario, password_hash, rol, barbero_id, barberia_id)
+             SELECT $2, $3, 'barbero', id, barberia_id FROM barberos
+             WHERE id = $1 AND activo AND barberia_id = $4
              ON CONFLICT (barbero_id) DO UPDATE
              SET nombre_usuario = EXCLUDED.nombre_usuario,
                  password_hash = EXCLUDED.password_hash,
                  activo = TRUE`,
-            [id, usuario, await hashear(password)]
+            [id, usuario, await hashear(password), req.barberia.id]
         );
 
         if (rowCount === 0) {

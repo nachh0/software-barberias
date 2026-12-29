@@ -194,3 +194,35 @@ button:disabled {
         min-height: 44px;
     }
 }
+
+[hidden] {
+    display: none !important;
+}
+
+.logo {
+    float: left;
+    width: 64px;
+    height: 64px;
+    margin-right: 16px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: white;
+}
+
+header h1 {
+    overflow-wrap: anywhere;
+}
+
+header nav {
+    clear: both;
+}
+
+.panel form button[type="submit"] {
+    margin-top: 10px;
+    background: #7a5a24;
+}
+
+.link-reservas {
+    color: #7a5a24;
+    overflow-wrap: anywhere;
+}

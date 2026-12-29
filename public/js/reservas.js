@@ -8,6 +8,10 @@ const mensaje = document.getElementById("mensaje");
 
 const boton = formulario.querySelector("button[type='submit']");
 
+// El link de cada barbería es /reservas/su-nombre
+const slug = decodeURIComponent(location.pathname.split("/")[2] || "");
+const enBarberia = `barberia=${encodeURIComponent(slug)}`;
+
 function mostrarMensaje(texto, tipo) {
     mensaje.textContent = texto;
     mensaje.className = tipo;
@@ -38,7 +42,7 @@ async function consultar(url, opciones = {}) {
 
 async function cargarBarberos() {
     try {
-        const datos = await consultar("/api/barberos");
+        const datos = await consultar(`/api/barberos?${enBarberia}`);
 
         barbero.innerHTML =
             '<option value="">Seleccioná un barbero</option>';
@@ -59,7 +63,7 @@ async function cargarBarberos() {
 
 async function cargarServicios() {
     try {
-        const datos = await consultar("/api/servicios");
+        const datos = await consultar(`/api/servicios?${enBarberia}`);
 
         servicio.innerHTML =
             '<option value="">Seleccioná un servicio</option>';
@@ -89,6 +93,7 @@ async function cargarHorarios() {
     }
 
     const parametros = new URLSearchParams({
+        barberia: slug,
         barbero_id: barbero.value,
         servicio_id: servicio.value,
         fecha: fecha.value
@@ -146,7 +151,7 @@ formulario.addEventListener("submit", async function(evento) {
     boton.textContent = "Reservando...";
 
     try {
-        await consultar("/api/turnos", {
+        await consultar(`/api/turnos?${enBarberia}`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -174,5 +179,27 @@ formulario.addEventListener("submit", async function(evento) {
     }
 });
 
-cargarBarberos();
-cargarServicios();
+async function cargarBarberia() {
+    try {
+        const datos = await consultar(`/api/barberia/publica?${enBarberia}`);
+
+        document.title = `Reservar turno | ${datos.nombre}`;
+        document.getElementById("titulo").textContent = datos.nombre;
+
+        if (datos.tiene_logo) {
+            const logo = document.getElementById("logo");
+            logo.src = `/api/barberia/logo/${datos.slug}`;
+            logo.hidden = false;
+        }
+    } catch (error) {
+        // Sin barbería, o con la clave vencida, no hay nada para reservar
+        formulario.hidden = true;
+        mostrarMensaje(error.message, "error");
+        return;
+    }
+
+    cargarBarberos();
+    cargarServicios();
+}
+
+cargarBarberia();

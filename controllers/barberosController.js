@@ -2,14 +2,15 @@ const pool = require('../config/db');
 
 // Obtener los barberos: el público solo ve los activos y sin teléfono
 exports.obtenerBarberos = async (req, res) => {
-    const esDueno = req.session.usuario?.rol === 'dueno';
-
     try {
         const resultado = await pool.query(
-            esDueno
-                ? 'SELECT * FROM barberos ORDER BY nombre, apellido'
-                : `SELECT id, nombre, apellido FROM barberos
-                   WHERE activo ORDER BY nombre, apellido`
+            req.publico
+                ? `SELECT id, nombre, apellido FROM barberos
+                   WHERE barberia_id = $1 AND activo
+                   ORDER BY nombre, apellido`
+                : `SELECT * FROM barberos WHERE barberia_id = $1
+                   ORDER BY nombre, apellido`,
+            [req.barberia.id]
         );
 
         res.json(resultado.rows);
@@ -36,10 +37,10 @@ exports.crearBarbero = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            `INSERT INTO barberos (nombre, apellido, telefono)
-             VALUES ($1, $2, $3)
+            `INSERT INTO barberos (nombre, apellido, telefono, barberia_id)
+             VALUES ($1, $2, $3, $4)
              RETURNING *`,
-            [nombre.trim(), apellido.trim(), telefono || null]
+            [nombre.trim(), apellido.trim(), telefono || null, req.barberia.id]
         );
 
         res.status(201).json(resultado.rows[0]);
@@ -73,14 +74,15 @@ exports.actualizarBarbero = async (req, res) => {
                  apellido = $2,
                  telefono = $3,
                  activo = $4
-             WHERE id = $5
+             WHERE id = $5 AND barberia_id = $6
              RETURNING *`,
             [
                 nombre.trim(),
                 apellido.trim(),
                 telefono || null,
                 activo,
-                id
+                id,
+                req.barberia.id
             ]
         );
 
@@ -107,9 +109,9 @@ exports.desactivarBarbero = async (req, res) => {
         const resultado = await pool.query(
             `UPDATE barberos
              SET activo = false
-             WHERE id = $1
+             WHERE id = $1 AND barberia_id = $2
              RETURNING *`,
-            [id]
+            [id, req.barberia.id]
         );
 
         if (resultado.rowCount === 0) {
@@ -125,4 +127,4 @@ exports.desactivarBarbero = async (req, res) => {
             error: 'Error al desactivar el barbero'
         });
     }
-};
+};

@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const pool = require('./config/db');
+const migrar = require('./database/migrar');
 const clientesRoutes = require('./routes/clientes');
 const barberosRoutes = require('./routes/barberos');
 const serviciosRoutes = require('./routes/servicios');
@@ -11,6 +12,7 @@ const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const authRoutes = require('./routes/auth');
 const usuariosRoutes = require('./routes/usuarios');
+const barberiaRoutes = require('./routes/barberia');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -28,9 +30,7 @@ app.set('trust proxy', 1);
 // Configurar la sesión
 app.use(session({
     name: 'barberia.sid',
-    store: new PgSession({
-        conString: process.env.DATABASE_URL
-    }),
+    store: new PgSession({ pool }),
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
@@ -43,6 +43,11 @@ app.use(session({
 
 // Servir los archivos de la interfaz
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Link de reservas de cada barbería: /reservas/su-nombre
+app.get('/reservas/:slug', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public/reservas/index.html'));
+});
 
 // Ruta para comprobar la conexión a la base de datos
 app.get('/api/estado', async (req, res) => {
@@ -66,13 +71,51 @@ app.get('/api/estado', async (req, res) => {
     }
 });
 
-// Iniciar el servidor
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/barberos', barberosRoutes);
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/turnos', turnosRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/usuarios', usuariosRoutes);
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor activo en el puerto ${PORT}`);
+app.use('/api/barberia', barberiaRoutes);
+
+// Responder los errores no previstos en JSON y sin detalles internos
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+
+    if (error.type === 'entity.too.large') {
+        return res.status(413).json({
+            error: 'El archivo es muy grande (máximo 1 MB)'
+        });
+    }
+
+    if (error.status >= 400 && error.status < 500) {
+        return res.status(error.status).json({ error: 'Pedido inválido' });
+    }
+
+    console.error(error);
+    res.status(500).json({ error: 'Ocurrió un error. Probá de nuevo.' });
 });
+
+// Iniciar el servidor
+async function iniciar() {
+    if (!process.env.SESSION_SECRET) {
+        throw new Error('falta la variable de entorno SESSION_SECRET');
+    }
+
+    await migrar();
+
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Servidor activo en el puerto ${PORT}`);
+    });
+}
+
+if (require.main === module) {
+    iniciar().catch((error) => {
+        console.error('No se pudo iniciar el servidor:', error.message);
+        process.exit(1);
+    });
+}
+
+module.exports = app;
+
