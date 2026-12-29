@@ -95,17 +95,20 @@ button:disabled {
     cursor: not-allowed;
 }
 
-#mensaje {
+#mensaje,
+#mensajeCancelar {
     margin-top: 15px;
     text-align: center;
     font-size: 14px;
 }
 
-#mensaje.exito {
+#mensaje.exito,
+#mensajeCancelar.exito {
     color: #6cdb91;
 }
 
-#mensaje.error {
+#mensaje.error,
+#mensajeCancelar.error {
     color: #ff7979;
 }
 
@@ -143,4 +146,49 @@ button:disabled {
 
 .enlace a {
     color: #d4af37;
+}
+
+.secundario {
+    width: 100%;
+    margin-top: 24px;
+    background-color: transparent;
+    color: #f5f5f5;
+    border: 1px solid #767676;
+}
+
+.secundario:hover {
+    background-color: #2b2b2b;
+}
+
+button:focus-visible {
+    outline: 2px solid #f5f5f5;
+    outline-offset: 2px;
+}
+
+.turnos {
+    list-style: none;
+}
+
+.turnos li {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #383838;
+}
+
+.turnos p {
+    margin-top: 4px;
+    color: #bdbdbd;
+    overflow-wrap: anywhere;
+}
+
+.turnos button {
+    width: 100%;
+    margin-top: 12px;
+    background-color: transparent;
+    color: #ff7979;
+    border: 1px solid #ff7979;
+}
+
+.turnos button:hover {
+    background-color: #3a2323;
 }
