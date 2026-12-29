@@ -102,6 +102,19 @@ test('reserva sin cuenta', async (t) => {
         ['09:00 Juan pendiente', '10:00 Juan pendiente']);
     assert.deepEqual(await listar({ fecha: '2030-01-08' }), []);
 
+    // El rango incluye sus dos extremos
+    assert.equal((await listar({ desde: LUNES, hasta: LUNES })).length, 2);
+    assert.equal(
+        (await listar({ desde: '2030-01-01', hasta: LUNES })).length, 2);
+    assert.deepEqual(
+        await listar({ desde: '2030-01-08', hasta: '2030-01-14' }), []);
+    for (const query of [
+        { desde: LUNES }, { hasta: LUNES }, { desde: LUNES, hasta: 'x' }
+    ]) {
+        assert.equal((await llamar(
+            turnos.listarTurnos, { query, session: DUENO })).codigo, 400);
+    }
+
     // Cada barbero ve solo lo suyo y pierde el acceso al desactivarse
     const barbero = (barbero_id) => ({
         usuario: { rol: 'barbero', barbero_id, barberia_id: 1 }
@@ -109,6 +122,8 @@ test('reserva sin cuenta', async (t) => {
     assert.equal((await listar({ fecha: LUNES }, barbero(1))).length, 2);
     assert.deepEqual(await listar({ fecha: LUNES }, barbero(2)), []);
     assert.deepEqual(await listar({}, barbero(2)), []);
+    assert.deepEqual(
+        await listar({ desde: LUNES, hasta: LUNES }, barbero(2)), []);
 
     const entra = async () => {
         let paso = false;
@@ -148,6 +163,8 @@ test('reserva sin cuenta', async (t) => {
     assert.equal(await cambiar('1', 'confirmado'), 200);
     assert.deepEqual(await listar({}), ['09:00 Juan pendiente']);
     assert.equal(await cambiar('1', 'cancelado'), 200);
+    assert.deepEqual(await listar({ desde: LUNES, hasta: LUNES }),
+        ['09:00 Juan pendiente']);
     assert.equal(await cambiar('1', 'confirmado'), 409);
     assert.equal(await cambiar('1', 'pendiente'), 400);
     assert.equal(await cambiar('x', 'confirmado'), 400);

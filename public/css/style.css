@@ -154,6 +154,15 @@ button:disabled {
     margin: 2px 6px 2px 0;
 }
 
+.agenda tbody th {
+    background: #fbf3e4;
+    color: #222;
+}
+
+.agenda tbody th::first-letter {
+    text-transform: uppercase;
+}
+
 .whatsapp {
     display: inline-block;
     padding: 10px 0;
@@ -172,6 +181,7 @@ button:disabled {
     }
 
     .agenda tr,
+    .agenda tbody th,
     .agenda td {
         display: block;
     }
@@ -183,6 +193,10 @@ button:disabled {
 
     .agenda td {
         padding: 3px 0;
+        border: none;
+    }
+
+    .agenda tbody th {
         border: none;
     }
 

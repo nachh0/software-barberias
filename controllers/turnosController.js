@@ -304,13 +304,19 @@ exports.cancelarTurnoCliente = async (req, res) => {
     }
 };
 
-// Turnos de un día o, sin fecha, los próximos por confirmar.
+// Turnos de un día, los activos entre dos fechas (`desde` y `hasta`) o,
+// sin fechas, los próximos por confirmar.
 // El dueño ve todos; cada barbero, solo los suyos.
 exports.listarTurnos = async (req, res) => {
-    const { fecha } = req.query;
+    const { fecha, desde, hasta } = req.query;
     const { rol, barbero_id } = req.session.usuario;
 
-    if (fecha !== undefined && !fechaValida(fecha)) {
+    const conRango = desde !== undefined || hasta !== undefined;
+
+    if (
+        (fecha !== undefined && !fechaValida(fecha)) ||
+        (conRango && !(fechaValida(desde) && fechaValida(hasta)))
+    ) {
         return res.status(400).json({ error: 'La fecha no es válida' });
     }
 
@@ -330,14 +336,19 @@ exports.listarTurnos = async (req, res) => {
              WHERE t.barberia_id = $3
                AND ($2::int IS NULL OR t.barbero_id = $2)
                AND (t.fecha_hora::date = $1::date
-                OR ($1::date IS NULL AND t.estado = 'pendiente'
+                OR (t.fecha_hora::date BETWEEN $4::date AND $5::date
+                    AND t.estado <> 'cancelado')
+                OR ($1::date IS NULL AND $4::date IS NULL
+                    AND t.estado = 'pendiente'
                     AND t.fecha_hora::date >= (NOW() AT TIME ZONE
                         'America/Argentina/Buenos_Aires')::date))
              ORDER BY t.fecha_hora, barbero`,
             [
                 fecha ?? null,
                 rol === 'dueno' ? null : barbero_id,
-                req.barberia.id
+                req.barberia.id,
+                desde ?? null,
+                hasta ?? null
             ]
         );
 
