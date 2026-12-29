@@ -28,6 +28,8 @@ function textoComision({ comision, comisiones }) {
 
 // Uno nuevo arranca con todos los servicios marcados
 function mostrarFormulario(barbero) {
+    // Al agregar queda abierto, para cargar varios seguidos
+    if (barbero || enEdicion) el('panel-formulario').open = Boolean(barbero);
     enEdicion = barbero || null;
     formulario.reset();
 
@@ -50,7 +52,7 @@ function mostrarFormulario(barbero) {
         casilla.type = 'checkbox';
         casilla.value = id;
         casilla.checked = !barbero || barbero.servicios.includes(id);
-        opcion.append(casilla, nombre);
+        opcion.append(casilla, iconoServicio(nombre), nombre);
 
         propia.type = 'number';
         propia.min = 0;
@@ -78,53 +80,69 @@ function mostrarFormulario(barbero) {
     el('cancelar').hidden = !barbero;
 }
 
-function mostrarEstado(celda, barbero) {
+function crearEstado(barbero) {
     if (!barbero.activo) {
-        celda.textContent = 'Inactivo';
-    } else if (barbero.servicios.length === 0) {
-        celda.textContent = 'No recibe reservas: falta asignarle servicios';
-    } else if (!barbero.tiene_horario) {
-        const enlace = document.createElement('a');
-        enlace.href = `/admin/horarios.html?barbero=${barbero.id}`;
-        enlace.textContent = 'cargar su horario';
-        celda.append('No recibe reservas: falta ', enlace);
-    } else {
-        celda.textContent = 'Recibe reservas';
+        return nodo('span', 'estado cancelado', icono('cancelar'), 'Inactivo');
     }
+
+    if (barbero.servicios.length === 0) {
+        return nodo('span', 'estado pendiente', icono('alerta'),
+            'No recibe reservas: falta asignarle servicios');
+    }
+
+    if (!barbero.tiene_horario) {
+        const enlace = nodo('a', '', 'cargar su horario');
+        enlace.href = `/admin/horarios.html?barbero=${barbero.id}`;
+        return nodo('span', 'estado pendiente', icono('alerta'),
+            nodo('span', '', 'No recibe reservas: falta ', enlace));
+    }
+
+    return nodo('span', 'estado confirmado', icono('confirmar'),
+        'Recibe reservas');
 }
 
-async function cargarLista() {
-    const barberos = await consultar('/api/barberos');
-    const lista = el('lista');
-    lista.replaceChildren();
+function crearFicha(barbero) {
+    const nombre = nombreCompleto(barbero);
+    const realiza = servicios.filter((s) => barbero.servicios.includes(s.id));
 
-    if (barberos.length === 0) {
-        filaVacia(lista, 6, 'Todavía no hay barberos. Agregá el primero arriba.');
-    }
-
-    for (const barbero of barberos) {
-        const nombre = nombreCompleto(barbero);
-        const fila = lista.insertRow();
-        fila.insertCell().textContent = nombre;
-        fila.insertCell().textContent = barbero.telefono || 'Sin teléfono';
-        fila.insertCell().textContent = servicios
-            .filter((s) => barbero.servicios.includes(s.id))
-            .map((s) => s.nombre).join(', ') || 'Sin servicios';
-        fila.insertCell().textContent = textoComision(barbero);
-        mostrarEstado(fila.insertCell(), barbero);
-
-        fila.insertCell().append(
+    return nodo('li', barbero.activo ? 'ficha' : 'ficha inactiva',
+        avatar(nombre),
+        nodo('div', 'quien',
+            nodo('strong', 'nombre', nombre),
+            crearEstado(barbero),
+            nodo('div', 'detalle',
+                nodo('span', 'dato', icono('telefono'),
+                    barbero.telefono || 'Sin teléfono'),
+                nodo('span', 'dato', icono('porcentaje'),
+                    textoComision(barbero))),
+            nodo('div', 'detalle servicios', ...(realiza.length
+                ? realiza.map((s) =>
+                    nodo('span', 'dato', iconoServicio(s.nombre), s.nombre))
+                : ['Sin servicios']))),
+        nodo('div', 'acciones',
             crearBoton('Editar', `Editar a ${nombre}`, () => {
                 mensaje.textContent = '';
                 mostrarFormulario(barbero);
             }),
             barbero.activo
                 ? crearBoton('Desactivar', `Desactivar a ${nombre}`,
-                    (evento) => cambiarActivo(barbero, false, evento.target),
+                    (evento) =>
+                        cambiarActivo(barbero, false, evento.currentTarget),
                     'eliminar')
                 : crearBoton('Activar', `Activar a ${nombre}`,
-                    (evento) => cambiarActivo(barbero, true, evento.target))
-        );
+                    (evento) =>
+                        cambiarActivo(barbero, true, evento.currentTarget)))
+    );
+}
+
+async function cargarLista() {
+    const barberos = await consultar('/api/barberos');
+    const lista = el('lista');
+    lista.replaceChildren(...barberos.map(crearFicha));
+
+    if (barberos.length === 0) {
+        listaVacia(lista, 'barberos',
+            'Todavía no hay barberos. Agregá el primero arriba.');
     }
 }
 

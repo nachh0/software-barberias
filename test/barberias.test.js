@@ -16,6 +16,10 @@ const app = require('../app');
 const { nuevaClave, hashClave } = require('../utils/claves');
 const { hashear } = require('../utils/password');
 
+// Estas pruebas usan fechas fijas, más lejanas que las que permite la web.
+// El límite de 7 días se prueba en turnos.test.js
+require('../controllers/turnosController').diasReserva = 36500;
+
 const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
 const PASSWORD = 'clave-de-prueba';
 const LUNES = '2030-01-07';

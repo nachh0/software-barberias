@@ -43,21 +43,81 @@ function crear(etiqueta, texto = '', clase = '') {
     return elemento;
 }
 
+// Reparto de lo cobrado: una barra partida, con los montos como referencia
 function mostrarTotal(total) {
+    const partes = [
+        ['Queda para la barbería', total.barberia, 'barberia'],
+        ['Comisiones de los barberos', total.comisiones, 'comisiones'],
+        ['Gastos', total.gastos, 'gastos']
+    ];
     const lista = crear('dl', '', 'totales');
-
-    for (const [titulo, valor] of [
-        ['Cobrado', total.cobrado],
-        ['Comisiones de los barberos', total.comisiones],
-        ['Gastos', total.gastos],
-        ['Queda para la barbería', total.barberia]
-    ]) {
-        const grupo = crear('div');
+    const agregar = (titulo, valor, clase) => {
+        const grupo = crear('div', '', clase);
         grupo.append(crear('dt', titulo), crear('dd', pesos.format(valor)));
+        lista.append(grupo);
+    };
+
+    agregar('Cobrado', total.cobrado, 'cobrado');
+
+    // Si se gastó más de lo que entró no hay partes de un total que mostrar
+    if (total.cobrado > 0 && total.barberia >= 0) {
+        const barra = crear('div', '', 'reparto');
+        barra.setAttribute('aria-hidden', 'true');
+        for (const [titulo, valor, clase] of partes) {
+            if (valor <= 0) continue;
+            const parte = crear('span', '', clase);
+            parte.style.flexGrow = valor / total.cobrado;
+            parte.title = `${titulo}: ${pesos.format(valor)} ` +
+                `(${Math.round(valor / total.cobrado * 100)} %)`;
+            barra.append(parte);
+        }
+        const grupo = crear('div', '', 'grafico');
+        grupo.append(barra);
         lista.append(grupo);
     }
 
+    partes.forEach((parte) => agregar(...parte));
     return lista;
+}
+
+// Lo cobrado cada día del mes, en columnas. La tabla de abajo tiene los números
+function mostrarColumnas(dias, mes) {
+    const [anio, numero] = mes.split('-').map(Number);
+    const cantidad = new Date(anio, numero, 0).getDate();
+    const porDia = new Map(dias.map((dia) => [Number(dia.fecha.slice(8)), dia]));
+    const mayor = Math.max(...dias.map((dia) => dia.cobrado));
+    const grafico = crear('div', '', 'columnas');
+    grafico.setAttribute('role', 'img');
+    grafico.setAttribute('aria-label',
+        `Cobrado por día. El día más alto fue de ${pesos.format(mayor)}.`);
+
+    const lectura = crear('p', '', 'lectura');
+    const mostrarDia = (fecha, valor) => {
+        lectura.replaceChildren(
+            crear('span', `${nombreDia(fecha)}: `), crear('strong', pesos.format(valor))
+        );
+    };
+
+    for (let n = 1; n <= cantidad; n++) {
+        const valor = porDia.get(n)?.cobrado ?? 0;
+        const fecha = `${mes}-${dosCifras(n)}`;
+        const columna = crear('div', '', 'columna-dia');
+        const barra = crear('span');
+        barra.style.height = `${valor / mayor * 100}%`;
+        columna.append(barra);
+        if (n === 1 || n % 5 === 0) columna.dataset.dia = n;
+        columna.addEventListener('pointerenter', () => mostrarDia(fecha, valor));
+        columna.addEventListener('click', () => mostrarDia(fecha, valor));
+        grafico.append(columna);
+    }
+
+    const mejor = dias.find((dia) => dia.cobrado === mayor);
+    mostrarDia(mejor.fecha, mayor);
+    lectura.prepend('El mejor día, ');
+
+    const figura = crear('div', '', 'grafico-mes');
+    figura.append(lectura, grafico);
+    return figura;
 }
 
 function mostrarTabla(primera, columnas, filas, nombre) {
@@ -78,7 +138,9 @@ function mostrarTabla(primera, columnas, filas, nombre) {
         }
     }
 
-    return tabla;
+    const contenedor = crear('div', '', 'tabla-contenedor');
+    contenedor.append(tabla);
+    return contenedor;
 }
 
 const nombreDia = (fecha) =>
@@ -156,7 +218,11 @@ async function cargar(campo, parametro, destino, conDias) {
             'Día', MOVIMIENTOS, balance.movimientos,
             (fila) => nombreDia(fila.fecha));
         if (conDias) {
-            agregar('Por día', '', 'Día', DIAS, balance.dias,
+            if (balance.total.cobrado > 0) {
+                partes.push(crear('h3', 'Cobrado por día'),
+                    mostrarColumnas(balance.dias, periodo));
+            }
+            agregar('Detalle por día', '', 'Día', DIAS, balance.dias,
                 (fila) => nombreDia(fila.fecha));
         }
 
@@ -211,8 +277,18 @@ async function eliminar(movimiento, boton) {
         error ? error.message : `Se eliminó: ${descripcion(movimiento)}.`;
 }
 
+const tipoElegido = () => valorElegido(el('form-movimiento'), 'tipo');
+
+function mostrarTipos(elegido) {
+    mostrarOpciones(el('mov-tipo'), 'tipo', [
+        { valor: 'gasto', cara: [icono('gasto'), 'Gasto de la barbería'] },
+        { valor: 'adelanto', cara: [icono('adelanto'), 'Adelanto a un barbero'] },
+        { valor: 'pago', cara: [icono('efectivo'), 'Pago a un barbero'] }
+    ], elegido, mostrarCampos);
+}
+
 function mostrarCampos() {
-    const esGasto = el('mov-tipo').value === 'gasto';
+    const esGasto = tipoElegido() === 'gasto';
     el('etiqueta-barbero').hidden = esGasto;
     el('mov-barbero').hidden = esGasto;
     el('mov-barbero').required = !esGasto;
@@ -229,10 +305,9 @@ async function cargarBarberos() {
     );
 }
 
-el('mov-tipo').addEventListener('change', mostrarCampos);
 el('form-movimiento').addEventListener('submit', (evento) => {
     evento.preventDefault();
-    const tipo = el('mov-tipo').value;
+    const tipo = tipoElegido();
     const fecha = el('mov-fecha').value;
 
     conAviso(evento.submitter, el('mensaje-movimiento'), async () => {
@@ -240,7 +315,7 @@ el('form-movimiento').addEventListener('submit', (evento) => {
             tipo,
             fecha,
             monto: Number(el('mov-monto').value),
-            medio_pago: el('mov-medio').value,
+            medio_pago: valorElegido(evento.target, 'medio'),
             detalle: el('mov-detalle').value,
             ...(tipo !== 'gasto' &&
                 { barbero_id: Number(el('mov-barbero').value) })
@@ -248,14 +323,15 @@ el('form-movimiento').addEventListener('submit', (evento) => {
 
         // Queda listo para cargar otro del mismo tipo y día
         evento.target.reset();
-        el('mov-tipo').value = tipo;
+        mostrarTipos(tipo);
         el('mov-fecha').value = fecha;
         await Promise.all([cargarDia(), cargarMes()]);
         return `${TIPOS[tipo]} guardado.`;
     });
 });
 
-llenarMedios(el('mov-medio'));
+mostrarMedios(el('mov-medio'), 'medio');
+mostrarTipos('gasto');
 el('mov-fecha').value = el('fecha').value;
 mostrarCampos();
 cargarBarberos().catch((error) => {

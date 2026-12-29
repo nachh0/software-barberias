@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Horarios</title>
+    <meta name="theme-color" content="#161616">
+    <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/selector.js" defer></script>
     <script src="/js/api.js" defer></script>
     <script src="/js/horarios.js" defer></script>
     <script src="/js/dias-cerrados.js" defer></script>
@@ -14,17 +18,47 @@
 <body>
     <header>
         <img id="logo" class="logo" alt="" hidden>
+        <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
         <h1 id="nombre-barberia">Software de Barbería</h1>
-        <p>Panel de gestión</p>
-        <nav aria-label="Secciones">
-            <a href="/admin/">Turnos</a>
-            <a href="/">Clientes</a>
-            <a href="/admin/servicios.html">Servicios</a>
-            <a href="/admin/barberos.html">Barberos</a>
-            <a href="/admin/horarios.html" aria-current="page">Horarios</a>
-            <a href="/admin/balance.html">Balance</a>
-            <a href="/admin/barberia.html">Mi barbería</a>
-            <button type="button" id="salir">Cerrar sesión</button>
+        <nav class="secciones" aria-label="Secciones">
+            <a href="/admin/">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
+                Turnos
+            </a>
+            <a href="/">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#clientes"/></svg>
+                Clientes
+            </a>
+            <a href="/admin/barberos.html">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#barberos"/></svg>
+                Barberos
+            </a>
+            <a href="/admin/balance.html">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#balance"/></svg>
+                Balance
+            </a>
+            <button type="button" id="mas" aria-expanded="false" aria-controls="mas-secciones">
+                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#mas"/></svg>
+                Más
+            </button>
+            <div id="mas-secciones">
+                <a href="/admin/servicios.html">
+                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg>
+                    Servicios
+                </a>
+                <a href="/admin/horarios.html" aria-current="page">
+                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#reloj"/></svg>
+                    Horarios
+                </a>
+                <a href="/admin/barberia.html">
+                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#local"/></svg>
+                    Mi barbería
+                </a>
+                <button type="button" id="salir">
+                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#salir"/></svg>
+                    Cerrar sesión
+                </button>
+            </div>
         </nav>
     </header>
 

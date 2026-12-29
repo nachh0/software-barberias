@@ -1,7 +1,7 @@
-// Turno que carga el dueño. Usa consultar, cargar, fecha y fechaLocal de
+// Turno que carga el dueño. Usa selector.js y consultar, cargar y fecha de
 // agenda.js
 const nuevo = Object.fromEntries(
-    ['nombre', 'telefono', 'barbero', 'servicio', 'fecha', 'horario']
+    ['nombre', 'telefono', 'barbero', 'servicio', 'tira', 'fecha', 'horario']
         .map((campo) => [campo, document.getElementById(`nuevo-${campo}`)])
 );
 const panelNuevo = document.getElementById('nuevo');
@@ -10,53 +10,58 @@ const mensajeNuevo = document.getElementById('mensaje-nuevo');
 let barberosNuevo = [];
 let serviciosNuevo = [];
 
-// Rellena un selector y conserva lo elegido si sigue disponible
-function llenar(selector, vacio, opciones) {
-    const elegido = selector.value;
-    selector.replaceChildren(
-        new Option(vacio, ''),
-        ...opciones.map(([valor, texto]) => new Option(texto, valor))
-    );
-    selector.disabled = opciones.length === 0;
+const elegido = (campo) => valorElegido(formNuevo, campo);
 
-    if (opciones.some(([valor]) => String(valor) === elegido)) {
-        selector.value = elegido;
-    }
+function llenarBarberos() {
+    mostrarOpciones(nuevo.barbero, 'barbero', barberosNuevo.map((b) => {
+        const nombre = `${b.nombre} ${b.apellido}`.trim();
+        return {
+            valor: b.id, cara: [avatar(nombre), b.nombre], etiqueta: nombre
+        };
+    }), elegido('barbero') || barberosNuevo[0]?.id, () => {
+        llenarServicios();
+        conMensaje(llenarHorarios);
+    });
+    document.getElementById('sin-barberos').hidden = barberosNuevo.length > 0;
 }
 
+// Se conserva el servicio elegido si el barbero también lo hace
 function llenarServicios() {
-    const barbero = barberosNuevo.find((b) => b.id === Number(nuevo.barbero.value));
+    const barbero = barberosNuevo.find((b) => b.id === Number(elegido('barbero')));
 
-    llenar(
-        nuevo.servicio,
-        barbero ? 'Seleccioná un servicio' : 'Primero elegí un barbero',
+    mostrarOpciones(nuevo.servicio, 'servicio',
         serviciosNuevo.filter((s) => barbero?.servicios.includes(s.id))
-            .map((s) => [s.id, s.nombre])
-    );
+            .map((s) => ({
+                valor: s.id,
+                cara: [iconoServicio(s.nombre), s.nombre,
+                    nodo('span', 'precio', pesos.format(s.precio))]
+            })),
+        elegido('servicio'), () => conMensaje(llenarHorarios));
 }
 
 async function llenarHorarios() {
     const parametros = () => new URLSearchParams({
-        barbero_id: nuevo.barbero.value,
-        servicio_id: nuevo.servicio.value,
+        barbero_id: elegido('barbero'),
+        servicio_id: elegido('servicio'),
         fecha: nuevo.fecha.value
     }).toString();
     const pedido = parametros();
-    let horas = [];
-    let vacio = 'Elegí barbero, servicio y día';
-
-    nuevo.horario.disabled = true;
-
-    if (nuevo.barbero.value && nuevo.servicio.value && nuevo.fecha.value) {
-        horas = await consultar(`/api/turnos/disponibles?${pedido}`);
-        vacio = horas.length
-            ? 'Seleccioná un horario' : 'No hay horarios disponibles';
-    }
+    const completo = elegido('barbero') && elegido('servicio') &&
+        nuevo.fecha.value;
+    const anterior = elegido('horario');
+    const horas = completo
+        ? await consultar(`/api/turnos/disponibles?${pedido}`) : [];
 
     // Si cambió la elección mientras cargaba, manda la carga más nueva
     if (pedido !== parametros()) return;
 
-    llenar(nuevo.horario, vacio, horas.map((hora) => [hora, hora]));
+    mostrarOpciones(nuevo.horario, 'horario',
+        horas.map((hora) => ({ valor: hora, cara: [hora] })), anterior);
+
+    const aviso = document.getElementById('sin-horarios');
+    aviso.hidden = horas.length > 0;
+    aviso.textContent = completo
+        ? 'No hay horarios libres ese día.' : 'Elegí barbero, servicio y día.';
 }
 
 // Muestra el error de una tarea en el mensaje del formulario
@@ -73,6 +78,7 @@ panelNuevo.addEventListener('toggle', () => {
 
     nuevo.fecha.min = fechaLocal(new Date());
     nuevo.fecha.value ||= nuevo.fecha.min;
+    mostrarTira(nuevo.tira, nuevo.fecha);
     mensajeNuevo.textContent = '';
 
     conMensaje(async () => {
@@ -84,31 +90,31 @@ panelNuevo.addEventListener('toggle', () => {
             (b) => b.activo && b.tiene_horario && b.servicios.length > 0
         );
 
-        llenar(
-            nuevo.barbero,
-            barberosNuevo.length ? 'Seleccioná un barbero'
-                : 'Ningún barbero tiene servicios y horario cargados',
-            barberosNuevo.map((b) => [b.id, `${b.nombre} ${b.apellido}`])
-        );
+        llenarBarberos();
         llenarServicios();
         await llenarHorarios();
     });
 });
 
-nuevo.barbero.addEventListener('change', () => {
-    llenarServicios();
+nuevo.fecha.addEventListener('change', () => {
+    marcarTira(nuevo.tira, nuevo.fecha);
     conMensaje(llenarHorarios);
 });
-nuevo.servicio.addEventListener('change', () => conMensaje(llenarHorarios));
-nuevo.fecha.addEventListener('change', () => conMensaje(llenarHorarios));
 
 formNuevo.addEventListener('submit', async (evento) => {
     evento.preventDefault();
 
     const boton = formNuevo.querySelector('button');
+    const hora = elegido('horario');
     const dia = nuevo.fecha.value;
-    const hora = nuevo.horario.value;
     const nombre = nuevo.nombre.value.trim();
+
+    // Sin horarios libres no hay ninguna opción para validar
+    if (!hora) {
+        mensajeNuevo.textContent = 'Elegí un horario.';
+        return;
+    }
+
     boton.disabled = true;
 
     await conMensaje(async () => {
@@ -118,8 +124,8 @@ formNuevo.addEventListener('submit', async (evento) => {
             body: JSON.stringify({
                 nombre,
                 telefono: nuevo.telefono.value.trim(),
-                barbero_id: Number(nuevo.barbero.value),
-                servicio_id: Number(nuevo.servicio.value),
+                barbero_id: Number(elegido('barbero')),
+                servicio_id: Number(elegido('servicio')),
                 fecha: dia,
                 horario: hora
             })
@@ -130,7 +136,6 @@ formNuevo.addEventListener('submit', async (evento) => {
             `a las ${hora}. Ya está en la agenda de ese día.`;
         nuevo.nombre.value = '';
         nuevo.telefono.value = '';
-        nuevo.horario.value = '';
 
         // La agenda pasa al día del turno, para verlo y avisar por WhatsApp
         fecha.value = dia;

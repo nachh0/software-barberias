@@ -1,194 +1,337 @@
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
+/* Reserva de turnos, ingreso y registro. Usa base.css */
 body {
-    font-family: Arial, sans-serif;
-    background-color: #121212;
-    color: #f5f5f5;
     min-height: 100vh;
+    background: var(--celda);
+}
+
+.portada {
     display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 25px;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 188px;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 20px;
 }
 
-.contenedor {
+.redondo {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--fondo);
+}
+
+/* Los pasos angostos llevan el nombre alineado con su contenido */
+.hoja[data-vista="paso"] h1 {
+    max-width: 520px;
+    margin-inline: auto;
+}
+
+/* Queda en el medio aunque falte uno de los botones */
+#irCancelar {
+    margin-left: auto;
+}
+
+.marca {
+    position: absolute;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: var(--fondo);
+    color: var(--acento);
+    transform: translateX(-50%);
+    overflow: hidden;
+}
+
+.marca .icono {
+    width: 56px;
+    height: 56px;
+}
+
+.marca img {
     width: 100%;
-    max-width: 480px;
-    background-color: #202020;
-    padding: 30px;
-    border-radius: 16px;
-    border: 1px solid #383838;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
-}
-
-h1 {
-    text-align: center;
-    font-size: 30px;
-    margin-bottom: 10px;
-    color: #d4af37;
-}
-
-.contenedor > p {
-    text-align: center;
-    color: #bdbdbd;
-    margin-bottom: 25px;
-}
-
-form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-label {
-    font-size: 14px;
-    font-weight: bold;
-    margin-top: 8px;
-}
-
-input,
-select {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #484848;
-    border-radius: 8px;
-    background-color: #2b2b2b;
-    color: #ffffff;
-    font-size: 16px;
-    color-scheme: dark;
-}
-
-input:focus,
-select:focus {
-    outline: none;
-    border-color: #d4af37;
-}
-
-select:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-button {
-    margin-top: 15px;
-    padding: 14px;
-    background-color: #d4af37;
-    color: #121212;
-    border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-button:hover {
-    background-color: #e8c44e;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-#mensaje,
-#mensajeCancelar {
-    margin-top: 15px;
-    text-align: center;
-    font-size: 14px;
-}
-
-#mensaje.exito,
-#mensajeCancelar.exito {
-    color: #6cdb91;
-}
-
-#mensaje.error,
-#mensajeCancelar.error {
-    color: #ff7979;
-}
-
-@media (max-width: 480px) {
-    body {
-        padding: 12px;
-    }
-
-    .contenedor {
-        padding: 20px;
-    }
-
-    h1 {
-        font-size: 26px;
-    }
-}
-
-[hidden] {
-    display: none !important;
-}
-
-.logo {
-    display: block;
-    width: 96px;
-    height: 96px;
-    margin: 0 auto 16px;
+    height: 100%;
     object-fit: contain;
-    border-radius: 12px;
     background: white;
 }
 
-.contenedor > .enlace {
-    margin: 20px 0 0;
+.hoja {
+    position: relative;
+    min-height: calc(100vh - 156px);
+    margin-top: -24px;
+    padding: 32px max(20px, calc((100vw - 1040px) / 2)) 40px;
+    border-radius: 36px 36px 0 0;
+    background: var(--hoja);
 }
 
-.enlace a {
-    color: #d4af37;
+.hoja h1 {
+    font-size: 34px;
+    outline: none;
 }
 
-.secundario {
+.hoja h2 {
+    font-size: 26px;
+}
+
+.hoja > * + * {
+    margin-top: 28px;
+}
+
+.hoja > #mensaje {
+    margin-top: 20px;
+}
+
+#formReserva {
+    display: grid;
+    gap: 32px;
+}
+
+.columna {
+    display: grid;
+    align-content: start;
+    gap: 32px;
+    min-width: 0;
+}
+
+.columna legend {
+    font-size: 20px;
+}
+
+#mes {
+    margin-left: 6px;
+    font-weight: 500;
+}
+
+/* Mientras llegan los horarios nuevos no se mueve nada de lugar */
+[aria-busy="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.espera {
+    min-height: 84px;
+    border-radius: var(--radio);
+    background: var(--celda);
+}
+
+/* El botón queda siempre a mano al bajar */
+.pie {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -20px;
+    padding: 14px 20px max(14px, env(safe-area-inset-bottom));
+    background: var(--hoja);
+}
+
+.pie button {
     width: 100%;
-    margin-top: 24px;
-    background-color: transparent;
-    color: #f5f5f5;
-    border: 1px solid #767676;
+    min-height: 68px;
+    font-size: 22px;
 }
 
-.secundario:hover {
-    background-color: #2b2b2b;
+.angosto {
+    max-width: 520px;
+    margin-inline: auto;
 }
 
-button:focus-visible {
-    outline: 2px solid #f5f5f5;
-    outline-offset: 2px;
+.angosto button[type="submit"],
+.angosto > .principal {
+    width: 100%;
+    margin-top: 20px;
 }
 
-.turnos {
-    list-style: none;
+/* Resumen del turno */
+.boleta {
+    display: grid;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 24px;
+    background: var(--celda);
 }
 
-.turnos li {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid #383838;
+.boleta .cuando {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding-bottom: 16px;
+    border-bottom: 2px dashed var(--borde);
+    font-size: 20px;
+    font-weight: 650;
 }
 
-.turnos p {
-    margin-top: 4px;
-    color: #bdbdbd;
+.boleta .dia::first-letter {
+    text-transform: uppercase;
+}
+
+.boleta .dia {
+    display: inline-block;
+}
+
+.boleta .hora {
+    color: var(--acento);
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.renglon {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    font-size: 19px;
+    font-weight: 650;
     overflow-wrap: anywhere;
 }
 
-.turnos button {
-    width: 100%;
-    margin-top: 12px;
-    background-color: transparent;
-    color: #ff7979;
-    border: 1px solid #ff7979;
+.renglon .avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
 }
 
-.turnos button:hover {
-    background-color: #3a2323;
+.renglon > .icono {
+    width: 30px;
+    height: 30px;
+    margin: 0 9px;
+    color: var(--acento);
+}
+
+.renglon .precio {
+    margin-left: auto;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.sello {
+    display: grid;
+    place-items: center;
+    width: 104px;
+    height: 104px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    background: var(--verde);
+    color: #10271a;
+    animation: sello 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sello .icono {
+    width: 60px;
+    height: 60px;
+    stroke-width: 2.5;
+}
+
+@keyframes sello {
+    from {
+        clip-path: circle(0);
+        transform: scale(0.8);
+    }
+
+    to {
+        clip-path: circle(75%);
+        transform: none;
+    }
+}
+
+#vistaListo h2 {
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+.turnos {
+    display: grid;
+    gap: 16px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+#mensajeCancelar {
+    margin-top: 20px;
+}
+
+#cancelarAbajo {
+    width: 100%;
+}
+
+/* Ingreso y registro */
+.contenedor {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 48px 20px;
+}
+
+.acceso {
+    background: var(--hoja);
+}
+
+.acceso h1 {
+    margin-bottom: 28px;
+    font-size: 34px;
+}
+
+.acceso .marca {
+    position: static;
+    width: 96px;
+    height: 96px;
+    margin-bottom: 24px;
+    background: var(--celda);
+    transform: none;
+}
+
+.acceso .marca .icono {
+    width: 44px;
+    height: 44px;
+}
+
+.acceso button[type="submit"] {
+    margin-top: 20px;
+}
+
+.acceso #mensaje {
+    margin-top: 20px;
+}
+
+.enlace {
+    margin-top: 28px;
+}
+
+@media (max-width: 360px) {
+    .de-dias .cara {
+        font-size: 16px;
+    }
+
+    .de-barberos,
+    .de-horas {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (min-width: 860px) {
+    .hoja {
+        padding-top: 40px;
+    }
+
+    #formReserva {
+        grid-template-columns: 1fr 1fr;
+        gap: 32px 64px;
+    }
+
+    .pie {
+        grid-column: 2;
+        margin: 0;
+        padding-inline: 0;
+    }
+
+    #cancelarAbajo {
+        width: auto;
+    }
 }
