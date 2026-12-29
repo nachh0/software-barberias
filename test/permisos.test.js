@@ -44,7 +44,7 @@ test('permisos de la API', async (t) => {
         ['POST', '/servicios'], ['PUT', '/servicios/1'],
         ['DELETE', '/servicios/1'],
         ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
-        ['PATCH', '/turnos/1/estado'],
+        ['PATCH', '/turnos/1/estado'], ['POST', '/turnos/panel'],
         ['GET', '/horarios'], ['PUT', '/horarios'],
         ['GET', '/balance']
     ];

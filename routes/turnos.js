@@ -2,7 +2,9 @@ const express = require('express');
 const router = express.Router();
 
 const turnosController = require('../controllers/turnosController');
-const { esDueno, esPublico, puedeVerAgenda } = require('../middleware/auth');
+const {
+    esDueno, esPublico, publicoODueno, puedeVerAgenda
+} = require('../middleware/auth');
 const limite = require('../middleware/limite');
 
 const limiteReservas = limite(
@@ -14,8 +16,11 @@ const limiteCancelar = limite(
     30, 60, 'Hay demasiados intentos desde esta conexión. Probá más tarde.'
 );
 
-router.get('/disponibles', esPublico, turnosController.obtenerDisponibles);
+router.get(
+    '/disponibles', publicoODueno, turnosController.obtenerDisponibles
+);
 router.post('/', limiteReservas, esPublico, turnosController.crearTurno);
+router.post('/panel', esDueno, turnosController.crearTurno);
 router.post(
     '/buscar', limiteCancelar, esPublico, turnosController.buscarTurnosCliente
 );
