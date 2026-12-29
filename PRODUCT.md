@@ -54,7 +54,7 @@ Reglas del producto:
 - Al vencer la clave mensual se bloquean el panel, la agenda de los barberos y las reservas. Los datos se conservan.
 - El turno que carga el dueño queda confirmado, puede no tener celular y no cuenta para el límite de 3 por número. Usa los mismos horarios libres que la reserva pública, más la media hora en curso.
 - Los días se cierran enteros. En ellos nadie puede reservar, tampoco el dueño desde el panel. Los turnos que ya estaban reservados siguen en pie: el dueño los ve junto al cierre y decide si los cancela.
-- El recordatorio se ofrece en los turnos confirmados que todavía no empezaron. Pide confirmar la asistencia e incluye el link para cancelar. No hay envíos automáticos ni se usa la API de WhatsApp.
+- El recordatorio se ofrece en los turnos confirmados que todavía no empezaron. Incluye el link para cancelar. En la computadora los mensajes se abren en WhatsApp Web y en el celular, en la aplicación. No hay envíos automáticos ni se usa la API de WhatsApp.
 - El cliente reserva desde hoy y hasta 7 días adelante; el servidor rechaza fechas posteriores. El dueño puede cargar turnos para cualquier día.
 - El cliente ve tachados los días sin lugar y los horarios ocupados.
 - El cliente cancela sin cuenta desde el link de reservas: pone su celular, ve sus próximos turnos y elige cuál cancelar, hasta la hora de inicio.

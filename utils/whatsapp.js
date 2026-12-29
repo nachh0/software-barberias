@@ -67,6 +67,5 @@ exports.enlaceRecordatorio = (turno, barberia, linkCancelar, ahora = new Date())
 
     return enlace(turno.telefono,
         `Hola ${nombre}, te recordamos tu turno en ${barberia}: ${detalle}, ` +
-        `${cerca}${cuando}. ¿Nos confirmás que venís? ` +
-        `Si no podés, cancelalo acá: ${linkCancelar}`);
+        `${cerca}${cuando}. Si no podés, cancelalo acá: ${linkCancelar}`);
 };

@@ -23,9 +23,19 @@ async function consultar(url, opciones) {
     return datos;
 }
 
+// En la computadora va directo a WhatsApp Web; wa.me abre la aplicación en
+// el celular, pero en la computadora muestra antes una página intermedia
+function urlWhatsapp(url) {
+    if (matchMedia('(pointer: coarse)').matches) return url;
+
+    return url
+        .replace('https://wa.me/', 'https://web.whatsapp.com/send?phone=')
+        .replace('?text=', '&text=');
+}
+
 function enlaceWhatsapp(turno, texto, url) {
     const enlace = document.createElement('a');
-    enlace.href = url;
+    enlace.href = urlWhatsapp(url);
     enlace.target = '_blank';
     enlace.rel = 'noopener';
     enlace.className = 'boton whatsapp';
@@ -213,7 +223,7 @@ function avisar(turno) {
     }
 
     mensaje.append(enlaceWhatsapp(turno, 'Enviar confirmación', turno.whatsapp));
-    window.open(turno.whatsapp, '_blank', 'noopener');
+    window.open(urlWhatsapp(turno.whatsapp), '_blank', 'noopener');
 }
 
 async function cambiarEstado(turno, estado, boton, datosCobro) {

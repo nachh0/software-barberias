@@ -41,7 +41,7 @@ test('recordatorio de WhatsApp', () => {
     assert.equal(texto('2026-12-28T12:00-03:00'),
         'Hola Juan, te recordamos tu turno en Barbería Uno: Corte & barba ' +
         'con Ana López, miércoles, 30 de diciembre a las 11:00. ' +
-        `¿Nos confirmás que venís? Si no podés, cancelalo acá: ${link}`);
+        `Si no podés, cancelalo acá: ${link}`);
 
     // El día es el de Argentina: a las 23:30 en UTC ya es el siguiente
     assert.match(texto('2026-12-29T23:30-03:00'), /mañana miércoles/);
