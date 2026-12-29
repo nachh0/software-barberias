@@ -12,7 +12,7 @@
     <main class="contenedor">
         <img id="logo" class="logo" alt="" hidden>
         <h1 id="titulo">Reservar turno</h1>
-        <p>Elegí tu barbero, servicio y horario.</p>
+        <p id="bajada">Elegí tu barbero, servicio y horario.</p>
 
         <form id="formReserva">
 
@@ -46,7 +46,23 @@
         </form>
 
         <p id="mensaje" role="status"></p>
+
+        <section id="vistaCancelar" hidden>
+            <form id="formCancelar">
+                <label for="telefonoCancelar">Número de celular</label>
+                <input type="tel" id="telefonoCancelar" autocomplete="tel"
+                       required>
+                <button type="submit">Buscar mis turnos</button>
+            </form>
+
+            <ul id="misTurnos" class="turnos"></ul>
+            <p id="mensajeCancelar" role="status"></p>
+        </section>
+
+        <button type="button" id="cambiarVista" class="secundario" hidden>
+            Cancelar turno
+        </button>
     </main>
 
 </body>
-</html>
+</html>

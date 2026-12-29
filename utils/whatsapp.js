@@ -14,6 +14,14 @@ function numeroWhatsapp(telefono) {
     return numero.length === 10 ? `549${numero}` : null;
 }
 
+// Un mismo celular se puede escribir de varias formas: con 0, 15, +54 9...
+exports.mismoCelular = (uno, otro) => {
+    const normalizar = (telefono) =>
+        numeroWhatsapp(telefono) ?? String(telefono ?? '').replace(/\D/g, '');
+
+    return normalizar(uno) === normalizar(otro);
+};
+
 // Enlace que abre WhatsApp con la confirmación escrita, o null sin celular útil
 exports.enlaceConfirmacion = (turno) => {
     const numero = numeroWhatsapp(turno.telefono);

@@ -9,9 +9,21 @@ const limiteReservas = limite(
     20, 60, 'Hay demasiadas reservas desde esta conexión. Probá más tarde.'
 );
 
+// Un solo límite para buscar y cancelar: frena a quien prueba números ajenos
+const limiteCancelar = limite(
+    30, 60, 'Hay demasiados intentos desde esta conexión. Probá más tarde.'
+);
+
 router.get('/disponibles', esPublico, turnosController.obtenerDisponibles);
 router.post('/', limiteReservas, esPublico, turnosController.crearTurno);
+router.post(
+    '/buscar', limiteCancelar, esPublico, turnosController.buscarTurnosCliente
+);
+router.post(
+    '/cancelar', limiteCancelar, esPublico,
+    turnosController.cancelarTurnoCliente
+);
 router.get('/', puedeVerAgenda, turnosController.listarTurnos);
 router.patch('/:id/estado', esDueno, turnosController.cambiarEstado);
 
-module.exports = router;
+module.exports = router;

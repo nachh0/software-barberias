@@ -203,6 +203,123 @@ formulario.addEventListener("submit", async function(evento) {
     }
 });
 
+// Cancelar un turno con el celular. La vista va en el link (#cancelar), así
+// funciona el botón de volver y la barbería puede compartirla.
+const vistaCancelar = document.getElementById("vistaCancelar");
+const formCancelar = document.getElementById("formCancelar");
+const misTurnos = document.getElementById("misTurnos");
+const mensajeCancelar = document.getElementById("mensajeCancelar");
+const cambiarVista = document.getElementById("cambiarVista");
+
+function mostrarMensajeCancelar(texto, tipo) {
+    mensajeCancelar.textContent = texto;
+    mensajeCancelar.className = tipo;
+}
+
+function mostrarVista() {
+    const cancelando = location.hash === "#cancelar";
+
+    formulario.hidden = cancelando;
+    mensaje.hidden = cancelando;
+    vistaCancelar.hidden = !cancelando;
+
+    document.getElementById("bajada").textContent = cancelando
+        ? "Poné el celular con el que reservaste."
+        : "Elegí tu barbero, servicio y horario.";
+    cambiarVista.textContent = cancelando
+        ? "Volver a reservar" : "Cancelar turno";
+    cambiarVista.hidden = false;
+
+    misTurnos.replaceChildren();
+    mostrarMensajeCancelar("", "");
+}
+
+cambiarVista.addEventListener("click", () => {
+    location.hash = location.hash === "#cancelar" ? "" : "cancelar";
+});
+
+function enviar(accion, datos) {
+    return consultar(`/api/turnos/${accion}?${enBarberia}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(datos)
+    });
+}
+
+function describirDia(turno) {
+    // El mediodía evita que la zona horaria corra el día
+    const dia = new Date(`${turno.fecha}T12:00`).toLocaleDateString(
+        "es-AR", { weekday: "long", day: "numeric", month: "long" }
+    );
+
+    return `${dia} a las ${turno.hora}`;
+}
+
+function mostrarTurno(turno, telefono) {
+    const fila = document.createElement("li");
+    const dia = document.createElement("strong");
+    const detalle = document.createElement("p");
+    const cancelar = document.createElement("button");
+
+    dia.textContent = describirDia(turno);
+    detalle.textContent = `${turno.servicio} con ${turno.barbero}`;
+    cancelar.type = "button";
+    cancelar.textContent = "Cancelar este turno";
+    cancelar.setAttribute(
+        "aria-label", `Cancelar el turno del ${describirDia(turno)}`
+    );
+
+    cancelar.addEventListener("click", async () => {
+        if (!confirm(`¿Cancelar tu turno del ${describirDia(turno)}?`)) return;
+
+        cancelar.disabled = true;
+
+        try {
+            await enviar("cancelar", { telefono, turno_id: turno.id });
+            fila.remove();
+            mostrarMensajeCancelar(
+                `Cancelaste tu turno del ${describirDia(turno)}.`, "exito"
+            );
+        } catch (error) {
+            cancelar.disabled = false;
+            mostrarMensajeCancelar(error.message, "error");
+        }
+    });
+
+    fila.append(dia, detalle, cancelar);
+    misTurnos.append(fila);
+}
+
+formCancelar.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+
+    const telefono = document.getElementById("telefonoCancelar").value.trim();
+    const buscar = formCancelar.querySelector("button");
+
+    buscar.disabled = true;
+    misTurnos.replaceChildren();
+    mostrarMensajeCancelar("", "");
+
+    try {
+        const turnos = await enviar("buscar", { telefono });
+
+        turnos.forEach((turno) => mostrarTurno(turno, telefono));
+
+        if (turnos.length === 0) {
+            mostrarMensajeCancelar(
+                "No hay turnos próximos con ese número. " +
+                "Revisá que sea el celular con el que reservaste.", "error"
+            );
+        }
+    } catch (error) {
+        mostrarMensajeCancelar(error.message, "error");
+    } finally {
+        buscar.disabled = false;
+    }
+});
+
 async function cargarBarberia() {
     try {
         const datos = await consultar(`/api/barberia/publica?${enBarberia}`);
@@ -222,6 +339,8 @@ async function cargarBarberia() {
         return;
     }
 
+    window.addEventListener("hashchange", mostrarVista);
+    mostrarVista();
     cargarBarberos();
     cargarServicios();
 }

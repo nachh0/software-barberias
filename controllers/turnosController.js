@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { enlaceConfirmacion } = require('../utils/whatsapp');
+const { enlaceConfirmacion, mismoCelular } = require('../utils/whatsapp');
 
 // Horarios libres de un barbero para un servicio y un día.
 // shortcut: zona horaria fija de Argentina, cambiar al sumar barberías de otro país
@@ -214,6 +214,92 @@ exports.crearTurno = async (req, res) => {
         res.status(500).json({ error: 'No se pudo reservar el turno' });
     } finally {
         if (db) db.release();
+    }
+};
+
+function celularValido(telefono) {
+    if (typeof telefono !== 'string') return false;
+
+    const { length } = telefono.replace(/\D/g, '');
+    return length >= 8 && length <= 15;
+}
+
+// Turnos que todavía no empezaron y se reservaron con ese celular
+async function buscarPorCelular(barberiaId, celular) {
+    const { rows } = await pool.query(
+        `SELECT t.id, c.telefono,
+                to_char(t.fecha_hora, 'YYYY-MM-DD') AS fecha,
+                to_char(t.fecha_hora, 'HH24:MI') AS hora,
+                s.nombre AS servicio,
+                TRIM(b.nombre || ' ' || b.apellido) AS barbero
+         FROM turnos t
+         JOIN clientes c ON c.id = t.cliente_id
+         JOIN servicios s ON s.id = t.servicio_id
+         JOIN barberos b ON b.id = t.barbero_id
+         WHERE t.barberia_id = $1
+           AND t.estado IN ('pendiente', 'confirmado')
+           AND t.fecha_hora > NOW() AT TIME ZONE
+               'America/Argentina/Buenos_Aires'
+         ORDER BY t.fecha_hora`,
+        [barberiaId]
+    );
+
+    return rows.filter((turno) => mismoCelular(turno.telefono, celular));
+}
+
+// El cliente ve sus próximos turnos con solo su celular.
+// No se devuelve el nombre: cualquiera puede escribir un número ajeno.
+exports.buscarTurnosCliente = async (req, res) => {
+    const { telefono } = req.body || {};
+
+    if (!celularValido(telefono)) {
+        return res.status(400).json({
+            error: 'Ingresá un número de celular válido'
+        });
+    }
+
+    try {
+        const turnos = await buscarPorCelular(req.barberia.id, telefono);
+
+        res.json(turnos.map(({ id, fecha, hora, servicio, barbero }) =>
+            ({ id, fecha, hora, servicio, barbero })));
+    } catch (error) {
+        console.error('Error al buscar turnos:', error.message);
+        res.status(500).json({ error: 'No se pudieron buscar tus turnos' });
+    }
+};
+
+// El cliente cancela un turno suyo: el celular tiene que coincidir
+exports.cancelarTurnoCliente = async (req, res) => {
+    const { telefono, turno_id } = req.body || {};
+
+    if (!celularValido(telefono) || !Number.isInteger(turno_id)) {
+        return res.status(400).json({ error: 'El pedido no es válido' });
+    }
+
+    try {
+        const turnos = await buscarPorCelular(req.barberia.id, telefono);
+        const esSuyo = turnos.some((turno) => turno.id === turno_id);
+
+        // Se vuelve a mirar el estado: la barbería pudo cambiarlo recién
+        const { rowCount } = esSuyo ? await pool.query(
+            `UPDATE turnos SET estado = 'cancelado'
+             WHERE id = $1 AND barberia_id = $2
+               AND estado IN ('pendiente', 'confirmado')`,
+            [turno_id, req.barberia.id]
+        ) : { rowCount: 0 };
+
+        if (rowCount === 0) {
+            return res.status(409).json({
+                error: 'Ese turno ya no se puede cancelar. ' +
+                    'Buscá de nuevo tus turnos.'
+            });
+        }
+
+        res.json({ mensaje: 'Turno cancelado' });
+    } catch (error) {
+        console.error('Error al cancelar:', error.message);
+        res.status(500).json({ error: 'No se pudo cancelar el turno' });
     }
 };
 
