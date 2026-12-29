@@ -1,115 +1,117 @@
 const pool = require('../config/db');
 
-// Obtener los horarios de atención
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Horario semanal de todos los barberos. dia_semana: 0 = domingo
 exports.obtenerHorarios = async (req, res) => {
     try {
-        const resultado = await pool.query(`
-            SELECT id, dia_semana, hora_apertura, hora_cierre
-            FROM horarios_atencion
-            WHERE barberia_id = $1
-            ORDER BY dia_semana, hora_apertura
-        `, [req.barberia.id]);
+        const { rows } = await pool.query(
+            `SELECT h.barbero_id, h.dia_semana,
+                    to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
+                    to_char(h.hora_fin, 'HH24:MI') AS hora_fin
+             FROM horarios_barberos h
+             JOIN barberos b ON b.id = h.barbero_id
+             WHERE b.barberia_id = $1
+             ORDER BY h.barbero_id, h.dia_semana, h.hora_inicio`,
+            [req.barberia.id]
+        );
 
-        res.json(resultado.rows);
-
+        res.json(rows);
     } catch (error) {
         console.error('Error al obtener horarios:', error.message);
-
         res.status(500).json({
             error: 'No se pudieron obtener los horarios'
         });
     }
 };
 
-// Guardar la configuración semanal completa
-exports.guardarHorarios = async (req, res) => {
-    const { horarios } = req.body;
-
+function errorEnHorarios(horarios) {
     if (!Array.isArray(horarios)) {
-        return res.status(400).json({
-            error: 'La configuración de horarios no es válida'
-        });
+        return 'La configuración de horarios no es válida';
     }
-
-    const horaValida = /^([01]\d|2[0-3]):[0-5]\d$/;
 
     for (const h of horarios) {
         if (
-            !h ||
-            !Number.isInteger(h.dia_semana) ||
-            h.dia_semana < 1 ||
-            h.dia_semana > 7 ||
-            !horaValida.test(h.hora_apertura) ||
-            !horaValida.test(h.hora_cierre) ||
-            h.hora_apertura >= h.hora_cierre
+            !Number.isInteger(h?.dia_semana) ||
+            h.dia_semana < 0 || h.dia_semana > 6 ||
+            !HORA.test(h.hora_inicio) || !HORA.test(h.hora_fin)
         ) {
-            return res.status(400).json({
-                error: 'Hay un día o intervalo de horario inválido'
-            });
+            return 'Hay un día u horario inválido';
+        }
+
+        if (h.hora_inicio >= h.hora_fin) {
+            return 'La hora de cierre tiene que ser posterior a la de inicio';
         }
     }
 
-    // Comprobar que los intervalos no se superpongan
-    for (let i = 0; i < horarios.length; i++) {
-        for (let j = i + 1; j < horarios.length; j++) {
-            const a = horarios[i];
-            const b = horarios[j];
+    const superpuestos = horarios.some((a, i) => horarios.slice(i + 1).some(
+        (b) => a.dia_semana === b.dia_semana &&
+            a.hora_inicio < b.hora_fin && b.hora_inicio < a.hora_fin
+    ));
 
-            if (
-                a.dia_semana === b.dia_semana &&
-                a.hora_apertura < b.hora_cierre &&
-                b.hora_apertura < a.hora_cierre
-            ) {
-                return res.status(400).json({
-                    error: 'Hay horarios superpuestos en un mismo día'
-                });
-            }
-        }
+    return superpuestos ? 'Hay horarios superpuestos en un mismo día' : null;
+}
+
+// Reemplazar la semana completa de uno o más barberos
+exports.guardarHorarios = async (req, res) => {
+    const { barberos, horarios } = req.body || {};
+
+    if (
+        !Array.isArray(barberos) || barberos.length === 0 ||
+        !barberos.every((id) =>
+            Number.isInteger(id) && id > 0 && id <= 2147483647)
+    ) {
+        return res.status(400).json({ error: 'Elegí un barbero' });
     }
 
-    let cliente;
+    const error = errorEnHorarios(horarios);
+    if (error) return res.status(400).json({ error });
+
+    const ids = [...new Set(barberos)];
 
     try {
-        cliente = await pool.connect();
-        await cliente.query('BEGIN');
+        const guardado = await pool.enTransaccion(async (db) => {
+            // Bloquearlos evita mezclar dos guardados simultáneos
+            const { rowCount } = await db.query(
+                `SELECT id FROM barberos
+                 WHERE id = ANY($1::int[]) AND barberia_id = $2
+                 ORDER BY id FOR UPDATE`,
+                [ids, req.barberia.id]
+            );
 
-        // Reemplazar la configuración semanal anterior
-        await cliente.query(
-            'DELETE FROM horarios_atencion WHERE barberia_id = $1',
-            [req.barberia.id]
-        );
+            if (rowCount !== ids.length) return false;
 
-        for (const h of horarios) {
-            await cliente.query(`
-                INSERT INTO horarios_atencion
-                    (dia_semana, hora_apertura, hora_cierre, barberia_id)
-                VALUES ($1, $2, $3, $4)
-            `, [
-                h.dia_semana,
-                h.hora_apertura,
-                h.hora_cierre,
-                req.barberia.id
-            ]);
-        }
+            await db.query(
+                'DELETE FROM horarios_barberos WHERE barbero_id = ANY($1::int[])',
+                [ids]
+            );
+            await db.query(
+                `INSERT INTO horarios_barberos
+                     (barbero_id, dia_semana, hora_inicio, hora_fin)
+                 SELECT barbero, dia, inicio, fin
+                 FROM unnest($1::int[]) AS barbero
+                 CROSS JOIN unnest($2::int[], $3::time[], $4::time[])
+                     AS semana (dia, inicio, fin)`,
+                [
+                    ids,
+                    horarios.map((h) => h.dia_semana),
+                    horarios.map((h) => h.hora_inicio),
+                    horarios.map((h) => h.hora_fin)
+                ]
+            );
 
-        await cliente.query('COMMIT');
-
-        res.json({
-            mensaje: 'Horarios guardados correctamente'
+            return true;
         });
 
-    } catch (error) {
-        if (cliente) {
-            await cliente.query('ROLLBACK').catch(console.error);
+        if (!guardado) {
+            return res.status(404).json({ error: 'Barbero no encontrado' });
         }
 
+        res.json({ mensaje: 'Horario guardado' });
+    } catch (error) {
         console.error('Error al guardar horarios:', error.message);
-
         res.status(500).json({
             error: 'No se pudieron guardar los horarios'
         });
-
-    } finally {
-        if (cliente) cliente.release();
     }
-};
+};

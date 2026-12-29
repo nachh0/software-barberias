@@ -1,63 +1,176 @@
-const formulario = document.getElementById('form-acceso');
-const barbero = document.getElementById('barbero');
-const usuario = document.getElementById('usuario');
-const mensaje = document.getElementById('mensaje');
-const guardar = document.getElementById('guardar');
+const formulario = el('form-barbero');
+const mensaje = el('mensaje');
+const selector = el('barbero');
 
-async function consultar(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+let servicios = [];
+let enEdicion = null;
 
-    if (respuesta.status === 401) location.href = '/login.html';
+const nombreCompleto = (b) => `${b.nombre} ${b.apellido}`.trim();
 
-    const datos = await respuesta.json();
-    if (!respuesta.ok) throw new Error(datos.error);
-    return datos;
+// Uno nuevo arranca con todos los servicios marcados
+function mostrarFormulario(barbero) {
+    enEdicion = barbero || null;
+    formulario.reset();
+
+    if (barbero) {
+        el('nombre').value = barbero.nombre;
+        el('apellido').value = barbero.apellido;
+        el('telefono').value = barbero.telefono || '';
+        el('nombre').focus();
+    }
+
+    el('servicios').replaceChildren(...servicios.map(({ id, nombre }) => {
+        const opcion = document.createElement('label');
+        const casilla = document.createElement('input');
+        opcion.className = 'opcion';
+        casilla.type = 'checkbox';
+        casilla.value = id;
+        casilla.checked = !barbero || barbero.servicios.includes(id);
+        opcion.append(casilla, nombre);
+        return opcion;
+    }));
+    el('sin-servicios').hidden = servicios.length > 0;
+
+    el('titulo-formulario').textContent =
+        barbero ? 'Editar barbero' : 'Agregar barbero';
+    el('guardar').textContent = barbero ? 'Guardar cambios' : 'Agregar barbero';
+    el('cancelar').hidden = !barbero;
 }
 
-async function cargar() {
-    try {
-        const barberos = await consultar('/api/usuarios/barberos');
-
-        barbero.replaceChildren(new Option('Elegí un barbero', ''));
-
-        for (const { id, barbero: nombre, nombre_usuario } of barberos) {
-            const opcion = new Option(
-                `${nombre} (${nombre_usuario || 'sin acceso'})`, id
-            );
-            opcion.dataset.usuario = nombre_usuario || '';
-            barbero.append(opcion);
-        }
-    } catch (error) {
-        mensaje.textContent = error.message;
+function mostrarEstado(celda, barbero) {
+    if (!barbero.activo) {
+        celda.textContent = 'Inactivo';
+    } else if (barbero.servicios.length === 0) {
+        celda.textContent = 'No recibe reservas: falta asignarle servicios';
+    } else if (!barbero.tiene_horario) {
+        const enlace = document.createElement('a');
+        enlace.href = `/admin/horarios.html?barbero=${barbero.id}`;
+        enlace.textContent = 'cargar su horario';
+        celda.append('No recibe reservas: falta ', enlace);
+    } else {
+        celda.textContent = 'Recibe reservas';
     }
 }
 
-barbero.addEventListener('change', () => {
-    usuario.value = barbero.selectedOptions[0].dataset.usuario || '';
-});
+async function cargarLista() {
+    const barberos = await consultar('/api/barberos');
+    const lista = el('lista');
+    lista.replaceChildren();
 
-formulario.addEventListener('submit', async (evento) => {
+    if (barberos.length === 0) {
+        filaVacia(lista, 5, 'Todavía no hay barberos. Agregá el primero arriba.');
+    }
+
+    for (const barbero of barberos) {
+        const nombre = nombreCompleto(barbero);
+        const fila = lista.insertRow();
+        fila.insertCell().textContent = nombre;
+        fila.insertCell().textContent = barbero.telefono || 'Sin teléfono';
+        fila.insertCell().textContent = servicios
+            .filter((s) => barbero.servicios.includes(s.id))
+            .map((s) => s.nombre).join(', ') || 'Sin servicios';
+        mostrarEstado(fila.insertCell(), barbero);
+
+        fila.insertCell().append(
+            crearBoton('Editar', `Editar a ${nombre}`, () => {
+                mensaje.textContent = '';
+                mostrarFormulario(barbero);
+            }),
+            barbero.activo
+                ? crearBoton('Desactivar', `Desactivar a ${nombre}`,
+                    (evento) => cambiarActivo(barbero, false, evento.target),
+                    'eliminar')
+                : crearBoton('Activar', `Activar a ${nombre}`,
+                    (evento) => cambiarActivo(barbero, true, evento.target))
+        );
+    }
+}
+
+async function cargarAccesos() {
+    const barberos = await consultar('/api/usuarios/barberos');
+
+    selector.replaceChildren(new Option('Elegí un barbero', ''));
+
+    for (const { id, barbero, nombre_usuario } of barberos) {
+        const opcion = new Option(
+            `${barbero} (${nombre_usuario || 'sin acceso'})`, id
+        );
+        opcion.dataset.usuario = nombre_usuario || '';
+        selector.append(opcion);
+    }
+}
+
+const actualizar = () => Promise.all([cargarLista(), cargarAccesos()]);
+
+function cambiarActivo(barbero, activo, boton) {
+    const nombre = nombreCompleto(barbero);
+
+    if (!activo && !confirm(
+        `¿Desactivar a ${nombre}? Deja de recibir reservas y no puede ` +
+        'entrar. Sus turnos ya reservados siguen en la agenda.'
+    )) {
+        return;
+    }
+
+    conAviso(boton, mensaje, async () => {
+        const { apellido, telefono } = barbero;
+        await consultar(`/api/barberos/${barbero.id}`, 'PUT',
+            { nombre: barbero.nombre, apellido, telefono, activo });
+        if (enEdicion?.id === barbero.id) mostrarFormulario();
+        await actualizar();
+        return `${nombre} está ${activo ? 'activo' : 'inactivo'}`;
+    });
+}
+
+formulario.addEventListener('submit', (evento) => {
     evento.preventDefault();
-    guardar.disabled = true;
 
-    try {
-        const datos = await consultar(`/api/usuarios/barberos/${barbero.value}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                nombre_usuario: usuario.value,
-                password: document.getElementById('password').value
-            })
-        });
-
-        mensaje.textContent = datos.mensaje;
-        formulario.reset();
-        await cargar();
-    } catch (error) {
-        mensaje.textContent = error.message;
-    } finally {
-        guardar.disabled = false;
-    }
+    conAviso(el('guardar'), mensaje, async () => {
+        const elegidos = el('servicios').querySelectorAll('input:checked');
+        const barbero = await consultar(
+            enEdicion ? `/api/barberos/${enEdicion.id}` : '/api/barberos',
+            enEdicion ? 'PUT' : 'POST',
+            {
+                nombre: el('nombre').value,
+                apellido: el('apellido').value,
+                telefono: el('telefono').value.trim(),
+                activo: enEdicion?.activo ?? true,
+                servicios: [...elegidos].map((casilla) => Number(casilla.value))
+            }
+        );
+        mostrarFormulario();
+        await actualizar();
+        return `Barbero guardado: ${nombreCompleto(barbero)}`;
+    });
 });
 
-cargar();
+el('cancelar').addEventListener('click', () => mostrarFormulario());
+
+selector.addEventListener('change', () => {
+    el('usuario').value = selector.selectedOptions[0].dataset.usuario || '';
+});
+
+el('form-acceso').addEventListener('submit', (evento) => {
+    evento.preventDefault();
+
+    conAviso(el('guardar-acceso'), el('mensaje-acceso'), async () => {
+        const datos = await consultar(
+            `/api/usuarios/barberos/${selector.value}`, 'PUT',
+            {
+                nombre_usuario: el('usuario').value,
+                password: el('password').value
+            }
+        );
+        evento.target.reset();
+        await cargarAccesos();
+        return datos.mensaje;
+    });
+});
+
+async function iniciar() {
+    servicios = await consultar('/api/servicios');
+    mostrarFormulario();
+    await actualizar();
+}
+
+iniciar().catch((error) => { mensaje.textContent = error.message; });

@@ -6,6 +6,7 @@ const express = require('express');
 const pool = require('../config/db');
 let ultimaConsulta;
 let claveVigente = true;
+pool.enTransaccion = (tarea) => tarea(pool);
 pool.query = async (sql) => {
     if (sql.includes('FROM barberias')) {
         return { rows: [{ id: 1, activa: claveVigente }] };
@@ -22,7 +23,7 @@ app.use((req, res, next) => {
     req.session = rol ? { usuario: { rol, barberia_id: 1 } } : {};
     next();
 });
-for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios']) {
+for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios', 'horarios']) {
     app.use(`/${ruta}`, require(`../routes/${ruta}`));
 }
 
@@ -43,7 +44,8 @@ test('permisos de la API', async (t) => {
         ['POST', '/servicios'], ['PUT', '/servicios/1'],
         ['DELETE', '/servicios/1'],
         ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
-        ['PATCH', '/turnos/1/estado']
+        ['PATCH', '/turnos/1/estado'],
+        ['GET', '/horarios'], ['PUT', '/horarios']
     ];
 
     for (const [metodo, ruta] of privadas) {

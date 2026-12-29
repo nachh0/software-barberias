@@ -226,3 +226,73 @@ header nav {
     color: #7a5a24;
     overflow-wrap: anywhere;
 }
+
+.panel p a {
+    color: #7a5a24;
+}
+
+fieldset {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+}
+
+.opcion input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    flex: none;
+    accent-color: #7a5a24;
+}
+
+.dia {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    align-items: start;
+    padding: 10px 0;
+    border-bottom: 1px solid #ddd;
+}
+
+.intervalos {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.intervalo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.secundario {
+    background: white;
+    color: #222;
+    border: 1px solid #767676;
+}
+
+.secundario:hover {
+    background: #eee;
+}
+
+@media (max-width: 700px) {
+    .dia {
+        grid-template-columns: 1fr;
+    }
+
+    .intervalo input {
+        padding: 12px 6px;
+    }
+}

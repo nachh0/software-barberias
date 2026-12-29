@@ -40,14 +40,23 @@ async function consultar(url, opciones = {}) {
     return datos;
 }
 
+let barberos = [];
+let servicios = [];
+
 async function cargarBarberos() {
     try {
-        const datos = await consultar(`/api/barberos?${enBarberia}`);
+        barberos = await consultar(`/api/barberos?${enBarberia}`);
 
         barbero.innerHTML =
             '<option value="">Seleccioná un barbero</option>';
 
-        datos.forEach(b => {
+        if (barberos.length === 0) {
+            mostrarMensaje(
+                "Todavía no hay turnos para reservar por la web.", "error"
+            );
+        }
+
+        barberos.forEach(b => {
             const opcion = document.createElement("option");
 
             opcion.value = b.id;
@@ -63,23 +72,34 @@ async function cargarBarberos() {
 
 async function cargarServicios() {
     try {
-        const datos = await consultar(`/api/servicios?${enBarberia}`);
-
-        servicio.innerHTML =
-            '<option value="">Seleccioná un servicio</option>';
-
-        datos.forEach(s => {
-            const opcion = document.createElement("option");
-
-            opcion.value = s.id;
-            opcion.textContent = s.nombre;
-
-            servicio.appendChild(opcion);
-        });
-
+        servicios = await consultar(`/api/servicios?${enBarberia}`);
+        mostrarServicios();
     } catch (error) {
         mostrarMensaje(error.message, "error");
     }
+}
+
+// Solo los servicios que realiza el barbero elegido
+function mostrarServicios() {
+    const elegido = servicio.value;
+    const ofrece = barberos.find(b => b.id === Number(barbero.value))?.servicios;
+
+    servicio.disabled = !ofrece;
+    servicio.innerHTML = ofrece
+        ? '<option value="">Seleccioná un servicio</option>'
+        : '<option value="">Primero elegí un barbero</option>';
+
+    if (!ofrece) return;
+
+    servicios.filter(s => ofrece.includes(s.id)).forEach(s => {
+        const opcion = document.createElement("option");
+
+        opcion.value = s.id;
+        opcion.textContent = s.nombre;
+        opcion.selected = String(s.id) === elegido;
+
+        servicio.appendChild(opcion);
+    });
 }
 
 async function cargarHorarios() {
@@ -126,7 +146,10 @@ async function cargarHorarios() {
     }
 }
 
-barbero.addEventListener("change", cargarHorarios);
+barbero.addEventListener("change", () => {
+    mostrarServicios();
+    cargarHorarios();
+});
 servicio.addEventListener("change", cargarHorarios);
 fecha.addEventListener("change", cargarHorarios);
 
@@ -160,6 +183,7 @@ formulario.addEventListener("submit", async function(evento) {
         });
 
         formulario.reset();
+        mostrarServicios();
         horario.disabled = true;
 
         horario.innerHTML =

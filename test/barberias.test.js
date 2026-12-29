@@ -62,20 +62,26 @@ const registrar = async (nombre_usuario, extra) =>
 const ingresar = (nombre_usuario, password = PASSWORD) =>
     pedir('POST', '/api/auth/login', { datos: { nombre_usuario, password } });
 
+const guardarHorarios = (cookie, barberos, semana) =>
+    pedir('PUT', '/api/horarios', {
+        cookie,
+        datos: {
+            barberos,
+            horarios: semana.map(([dia_semana, hora_inicio, hora_fin]) =>
+                ({ dia_semana, hora_inicio, hora_fin }))
+        }
+    });
+
 // Barbería con un barbero que atiende los lunes y ofrece un servicio
 async function armar(usuario) {
     const { cookie } = await registrar(usuario);
     const crear = async (tabla, datos) =>
         (await pedir('POST', `/api/${tabla}`, { cookie, datos })).datos;
-    const barbero = await crear('barberos', PERSONA);
     const servicio = await crear('servicios',
         { nombre: 'Corte', precio: 10, duracion: 30 });
-    await pool.query('INSERT INTO barbero_servicio VALUES ($1, $2)',
-        [barbero.id, servicio.id]);
-    await pool.query(
-        `INSERT INTO horarios_barberos
-             (barbero_id, dia_semana, hora_inicio, hora_fin)
-         VALUES ($1, 1, '09:00', '10:00')`, [barbero.id]);
+    const barbero = await crear('barberos',
+        { ...PERSONA, servicios: [servicio.id] });
+    await guardarHorarios(cookie, [barbero.id], [[1, '09:00', '10:00']]);
     const { slug } = (await pedir('GET', '/api/barberia', { cookie })).datos;
 
     return { cookie, barbero, servicio, slug };
@@ -217,6 +223,82 @@ test('reservas, agenda y accesos no cruzan barberías', async () => {
     await assert.rejects(pool.query(
         'UPDATE turnos SET barbero_id = $1 WHERE id = $2', [b.barbero.id, turno.id]
     ), { constraint: 'turnos_barbero_misma_barberia' });
+});
+
+test('servicios de cada barbero', async () => {
+    const a = await armar('sa');
+    const b = await armar('sb');
+    const url = `/api/barberos/${a.barbero.id}`;
+    const asignar = (servicios, cookie = a.cookie) => pedir('PUT', url,
+        { cookie, datos: { ...PERSONA, activo: true, servicios } });
+    const ver = async () =>
+        (await pedir('GET', '/api/barberos', { cookie: a.cookie })).datos[0];
+    const publicos = async () =>
+        (await pedir('GET', `/api/barberos?barberia=${a.slug}`)).datos;
+
+    assert.deepEqual((await ver()).servicios, [a.servicio.id]);
+    assert.equal((await ver()).tiene_horario, true);
+    assert.deepEqual(await publicos(),
+        [{ id: a.barbero.id, ...PERSONA, servicios: [a.servicio.id] }]);
+
+    // Un servicio ajeno o inválido no cambia nada
+    assert.equal((await asignar([b.servicio.id])).estado, 400);
+    assert.equal((await asignar(['x'])).estado, 400);
+    assert.equal((await asignar([], b.cookie)).estado, 404);
+    assert.equal((await asignar(undefined)).estado, 200);
+    assert.deepEqual((await ver()).servicios, [a.servicio.id]);
+
+    // Sin servicios el público no lo ve
+    assert.equal((await asignar([])).estado, 200);
+    assert.deepEqual(await publicos(), []);
+    assert.equal((await asignar([a.servicio.id])).estado, 200);
+
+    // Con turnos no se elimina ni se desasigna; sin turnos, sí
+    const borrar = (id, cookie) =>
+        pedir('DELETE', `/api/servicios/${id}`, { cookie });
+    assert.equal((await reservar(a.slug, a)).estado, 201);
+    assert.equal((await borrar(a.servicio.id, a.cookie)).estado, 409);
+    assert.deepEqual((await ver()).servicios, [a.servicio.id]);
+    assert.equal((await borrar(b.servicio.id, a.cookie)).estado, 404);
+    assert.equal((await borrar(b.servicio.id, b.cookie)).estado, 200);
+});
+
+test('horario semanal de los barberos', async () => {
+    const a = await armar('ha');
+    const b = await armar('hb');
+    const otro = (await pedir('POST', '/api/barberos',
+        { cookie: a.cookie, datos: PERSONA })).datos;
+    const ver = async (cookie) =>
+        (await pedir('GET', '/api/horarios', { cookie })).datos;
+    const guardar = async (ids, semana) =>
+        (await guardarHorarios(a.cookie, ids, semana)).estado;
+
+    assert.equal((await pedir('GET', '/api/horarios')).estado, 401);
+
+    for (const semana of [
+        [[7, '09:00', '10:00']], [[1, '9:00', '10:00']],
+        [[1, '10:00', '10:00']], [[1, '09:00', '24:00']],
+        [[1, '09:00', '13:00'], [1, '12:00', '18:00']]
+    ]) {
+        assert.equal(await guardar([a.barbero.id], semana), 400);
+    }
+    assert.equal(await guardar([], []), 400);
+    assert.equal(await guardar([a.barbero.id, b.barbero.id], []), 404);
+    assert.equal((await ver(a.cookie)).length, 1);
+
+    // Mañana y tarde, y domingo, iguales para dos barberos
+    const semana = [[0, '10:00', '12:00'], [1, '09:00', '10:00'], [1, '15:00', '16:00']];
+    assert.equal(await guardar([a.barbero.id, otro.id, otro.id], semana), 200);
+    assert.deepEqual(await ver(a.cookie), [a.barbero.id, otro.id].flatMap(
+        (barbero_id) => semana.map(([dia_semana, hora_inicio, hora_fin]) =>
+            ({ barbero_id, dia_semana, hora_inicio, hora_fin }))));
+    assert.equal((await reservar(a.slug, a, '15:30')).estado, 201);
+    assert.equal((await reservar(a.slug, a, '12:00')).estado, 409);
+    assert.equal((await ver(b.cookie)).length, 1);
+
+    // Una semana vacía deja al barbero sin atender
+    assert.equal(await guardar([a.barbero.id], []), 200);
+    assert.equal((await reservar(a.slug, a)).estado, 409);
 });
 
 test('la clave vencida bloquea panel y reservas hasta renovar', async () => {

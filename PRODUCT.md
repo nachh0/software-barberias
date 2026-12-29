@@ -26,7 +26,7 @@ Se ofrece a varias barberías, no a un único negocio. Qué lo diferencia de otr
 
 - Tres áreas: reserva pública (`/reservas/<barbería>`), barbero (`/barbero`) y administración (`/admin`), más un inicio de sesión (`/login.html`).
 - La reserva sigue esta dependencia: barbero, servicio y día determinan los horarios disponibles.
-- El horario de atención es semanal y admite varios intervalos por día, por ejemplo mañana y tarde.
+- El horario de atención es semanal, propio de cada barbero, y admite varios intervalos por día, por ejemplo mañana y tarde.
 
 ## Capabilities and Constraints
 
@@ -34,9 +34,9 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes con pantalla; API de barberos, servicios y horarios; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos.
+- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; agenda del dueño para confirmar, completar y cancelar turnos; aviso de confirmación por WhatsApp, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos.
 - **Varias barberías:** cada una con sus datos separados, nombre, logo y link de reservas. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
-- **Sin construir:** pantallas para editar barberos, servicios y horarios.
+- **Sin construir:** cancelación por el cliente, código QR, comisiones, balance y carga de días libres o feriados.
 
 Reglas del producto:
 
@@ -44,6 +44,7 @@ Reglas del producto:
 - Un servicio tiene nombre, precio y duración en minutos.
 - Los barberos se desactivan, no se borran, para conservar su historial.
 - No se puede eliminar un cliente ni un servicio con turnos asociados.
+- El público solo ve barberos activos, con algún servicio y con horario cargado.
 - Los intervalos de atención de un mismo día no pueden superponerse.
 - Al vencer la clave mensual se bloquean el panel, la agenda de los barberos y las reservas. Los datos se conservan.
 
