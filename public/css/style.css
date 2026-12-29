@@ -287,6 +287,20 @@ fieldset {
     background: #eee;
 }
 
+.servicio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.servicio .opcion {
+    flex: 1;
+}
+
+.servicio > input {
+    width: 110px;
+}
+
 .totales {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

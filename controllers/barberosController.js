@@ -4,6 +4,12 @@ const SERVICIOS = `ARRAY(
         SELECT servicio_id FROM barbero_servicio
         WHERE barbero_id = b.id ORDER BY servicio_id
     ) AS servicios`;
+// Solo los servicios con un porcentaje propio: { servicio_id: porcentaje }
+const COMISIONES = `(
+        SELECT COALESCE(jsonb_object_agg(servicio_id, comision), '{}')
+        FROM barbero_servicio
+        WHERE barbero_id = b.id AND comision IS NOT NULL
+    ) AS comisiones`;
 const TIENE_HORARIO =
     'EXISTS (SELECT 1 FROM horarios_barberos WHERE barbero_id = b.id)';
 
@@ -15,18 +21,35 @@ const serviciosValidos = (servicios) => servicios === undefined ||
 const comisionValida = (comision) => comision === undefined ||
     (typeof comision === 'number' && comision >= 0 && comision <= 100);
 
-// Reemplaza los servicios que realiza; sin lista, no los toca
-async function guardarServicios(db, barberoId, barberiaId, servicios) {
+const comisionesValidas = (comisiones) => comisiones === undefined ||
+    (comisiones !== null && typeof comisiones === 'object' &&
+        Object.values(comisiones).every(
+            (valor) => valor !== undefined && comisionValida(valor)
+        ));
+
+// Reemplaza los servicios que realiza; sin lista, no los toca.
+// Sin comisiones conserva el porcentaje propio de los que ya realizaba
+async function guardarServicios(
+    db, barberoId, barberiaId, servicios, comisiones
+) {
     if (servicios === undefined) return;
 
     await db.query(
-        'DELETE FROM barbero_servicio WHERE barbero_id = $1', [barberoId]
+        `DELETE FROM barbero_servicio
+         WHERE barbero_id = $1 AND servicio_id <> ALL($2::int[])`,
+        [barberoId, servicios]
     );
     const { rowCount } = await db.query(
-        `INSERT INTO barbero_servicio (barbero_id, servicio_id)
-         SELECT $1, id FROM servicios
-         WHERE id = ANY($2::int[]) AND barberia_id = $3`,
-        [barberoId, servicios, barberiaId]
+        `INSERT INTO barbero_servicio (barbero_id, servicio_id, comision)
+         SELECT $1, id, ($4::jsonb ->> id::text)::numeric FROM servicios
+         WHERE id = ANY($2::int[]) AND barberia_id = $3
+         ON CONFLICT (barbero_id, servicio_id) DO UPDATE
+         SET comision = CASE WHEN $4::jsonb IS NULL
+             THEN barbero_servicio.comision ELSE EXCLUDED.comision END`,
+        [
+            barberoId, servicios, barberiaId,
+            comisiones ? JSON.stringify(comisiones) : null
+        ]
     );
 
     // Uno ajeno, o que se eliminó mientras tanto: se deshace todo
@@ -58,7 +81,8 @@ exports.obtenerBarberos = async (req, res) => {
                      AND EXISTS (SELECT 1 FROM barbero_servicio
                                  WHERE barbero_id = b.id)
                    ORDER BY nombre, apellido`
-                : `SELECT b.*, ${SERVICIOS}, ${TIENE_HORARIO} AS tiene_horario
+                : `SELECT b.*, ${SERVICIOS}, ${COMISIONES},
+                          ${TIENE_HORARIO} AS tiene_horario
                    FROM barberos b WHERE barberia_id = $1
                    ORDER BY nombre, apellido`,
             [req.barberia.id]
@@ -76,14 +100,15 @@ exports.obtenerBarberos = async (req, res) => {
 // Registrar un barbero
 exports.crearBarbero = async (req, res) => {
     const {
-        nombre, apellido, telefono, servicios, comision
+        nombre, apellido, telefono, servicios, comision, comisiones
     } = req.body || {};
 
     if (
         typeof nombre !== 'string' || !nombre.trim() ||
         typeof apellido !== 'string' || !apellido.trim() ||
         !serviciosValidos(servicios) ||
-        !comisionValida(comision)
+        !comisionValida(comision) ||
+        !comisionesValidas(comisiones)
     ) {
         return res.status(400).json({
             error: 'Revisá el nombre, el apellido, los servicios y la comisión'
@@ -105,7 +130,9 @@ exports.crearBarbero = async (req, res) => {
                     comision ?? null
                 ]
             );
-            await guardarServicios(db, creado.id, req.barberia.id, servicios);
+            await guardarServicios(
+                db, creado.id, req.barberia.id, servicios, comisiones
+            );
             return creado;
         });
 
@@ -119,7 +146,7 @@ exports.crearBarbero = async (req, res) => {
 exports.actualizarBarbero = async (req, res) => {
     const { id } = req.params;
     const {
-        nombre, apellido, telefono, activo, servicios, comision
+        nombre, apellido, telefono, activo, servicios, comision, comisiones
     } = req.body || {};
 
     if (
@@ -127,7 +154,8 @@ exports.actualizarBarbero = async (req, res) => {
         typeof apellido !== 'string' || !apellido.trim() ||
         typeof activo !== 'boolean' ||
         !serviciosValidos(servicios) ||
-        !comisionValida(comision)
+        !comisionValida(comision) ||
+        !comisionesValidas(comisiones)
     ) {
         return res.status(400).json({
             error: 'Datos del barbero inválidos'
@@ -157,14 +185,21 @@ exports.actualizarBarbero = async (req, res) => {
             );
 
             if (guardado) {
-                await guardarServicios(db, id, req.barberia.id, servicios);
+                await guardarServicios(
+                    db, id, req.barberia.id, servicios, comisiones
+                );
 
                 // El primer porcentaje vale también para los turnos que se
                 // completaron sin ninguno; los demás conservan el suyo
                 await db.query(
-                    `UPDATE turnos SET comision = $1
-                     WHERE barbero_id = $2 AND estado = 'completado'
-                       AND comision IS NULL`,
+                    `UPDATE turnos t SET comision = COALESCE(
+                         (SELECT bs.comision FROM barbero_servicio bs
+                          WHERE bs.barbero_id = t.barbero_id
+                            AND bs.servicio_id = t.servicio_id),
+                         $1::numeric
+                     )
+                     WHERE t.barbero_id = $2 AND t.estado = 'completado'
+                       AND t.comision IS NULL`,
                     [guardado.comision, id]
                 );
             }

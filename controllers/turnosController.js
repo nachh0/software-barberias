@@ -373,7 +373,11 @@ exports.cambiarEstado = async (req, res) => {
             `UPDATE turnos t
              SET estado = $1::varchar,
                  precio = CASE WHEN $1 = 'completado' THEN s.precio END,
-                 comision = CASE WHEN $1 = 'completado' THEN b.comision END
+                 comision = CASE WHEN $1 = 'completado' THEN COALESCE(
+                     (SELECT bs.comision FROM barbero_servicio bs
+                      WHERE bs.barbero_id = b.id AND bs.servicio_id = s.id),
+                     b.comision
+                 ) END
              FROM servicios s, barberos b
              WHERE s.id = t.servicio_id AND b.id = t.barbero_id
                AND t.id = $2 AND t.estado = ANY($3) AND t.barberia_id = $4`,

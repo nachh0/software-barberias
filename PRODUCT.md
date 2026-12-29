@@ -44,7 +44,7 @@ Reglas del producto:
 - Un servicio tiene nombre, precio y duración en minutos.
 - Los barberos se desactivan, no se borran, para conservar su historial.
 - El balance suma los turnos completados, en la fecha del turno. No incluye gastos.
-- La comisión es un porcentaje por barbero. Al completar un turno se guardan su precio y su porcentaje: cambiarlos después no modifica balances anteriores.
+- La comisión es un porcentaje general por barbero, que el dueño puede cambiar para cada servicio que realiza. Al completar un turno se guardan su precio y su porcentaje: cambiarlos después no modifica balances anteriores.
 - No se puede eliminar un cliente ni un servicio con turnos asociados.
 - El público solo ve barberos activos, con algún servicio y con horario cargado.
 - Los intervalos de atención de un mismo día no pueden superponerse.

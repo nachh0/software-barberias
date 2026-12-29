@@ -7,6 +7,25 @@ let enEdicion = null;
 
 const nombreCompleto = (b) => `${b.nombre} ${b.apellido}`.trim();
 
+// Un servicio sin porcentaje propio muestra el general en gris
+function mostrarGeneral() {
+    for (const campo of el('servicios').querySelectorAll('[data-servicio]')) {
+        campo.placeholder = el('comision').value || 'General';
+    }
+}
+
+function textoComision({ comision, comisiones }) {
+    const porcentaje = (valor) => `${Number(valor).toLocaleString('es-AR')} %`;
+    const propias = servicios.filter((s) => s.id in comisiones)
+        .map((s) => `${s.nombre}: ${porcentaje(comisiones[s.id])}`);
+
+    return [
+        comision === null
+            ? 'Sin comisión general' : `General: ${porcentaje(comision)}`,
+        ...propias
+    ].join('; ');
+}
+
 // Uno nuevo arranca con todos los servicios marcados
 function mostrarFormulario(barbero) {
     enEdicion = barbero || null;
@@ -22,15 +41,35 @@ function mostrarFormulario(barbero) {
     }
 
     el('servicios').replaceChildren(...servicios.map(({ id, nombre }) => {
+        const renglon = document.createElement('div');
         const opcion = document.createElement('label');
         const casilla = document.createElement('input');
+        const propia = document.createElement('input');
+        renglon.className = 'servicio';
         opcion.className = 'opcion';
         casilla.type = 'checkbox';
         casilla.value = id;
         casilla.checked = !barbero || barbero.servicios.includes(id);
         opcion.append(casilla, nombre);
-        return opcion;
+
+        propia.type = 'number';
+        propia.min = 0;
+        propia.max = 100;
+        propia.step = 0.01;
+        propia.inputMode = 'decimal';
+        propia.value = barbero?.comisiones[id] ?? '';
+        propia.disabled = !casilla.checked;
+        propia.dataset.servicio = id;
+        propia.setAttribute('aria-label',
+            `Comisión de ${nombre} en %, vacío usa la general`);
+        casilla.addEventListener('change', () => {
+            propia.disabled = !casilla.checked;
+        });
+
+        renglon.append(opcion, propia, '%');
+        return renglon;
     }));
+    mostrarGeneral();
     el('sin-servicios').hidden = servicios.length > 0;
 
     el('titulo-formulario').textContent =
@@ -71,9 +110,7 @@ async function cargarLista() {
         fila.insertCell().textContent = servicios
             .filter((s) => barbero.servicios.includes(s.id))
             .map((s) => s.nombre).join(', ') || 'Sin servicios';
-        fila.insertCell().textContent = barbero.comision === null
-            ? 'Sin comisión cargada'
-            : `Comisión: ${Number(barbero.comision).toLocaleString('es-AR')} %`;
+        fila.insertCell().textContent = textoComision(barbero);
         mostrarEstado(fila.insertCell(), barbero);
 
         fila.insertCell().append(
@@ -132,6 +169,8 @@ formulario.addEventListener('submit', (evento) => {
 
     conAviso(el('guardar'), mensaje, async () => {
         const elegidos = el('servicios').querySelectorAll('input:checked');
+        const propias = [...el('servicios').querySelectorAll('[data-servicio]')]
+            .filter((campo) => !campo.disabled && campo.value !== '');
         const barbero = await consultar(
             enEdicion ? `/api/barberos/${enEdicion.id}` : '/api/barberos',
             enEdicion ? 'PUT' : 'POST',
@@ -140,6 +179,9 @@ formulario.addEventListener('submit', (evento) => {
                 apellido: el('apellido').value,
                 telefono: el('telefono').value.trim(),
                 comision: Number(el('comision').value),
+                comisiones: Object.fromEntries(propias.map(
+                    (campo) => [campo.dataset.servicio, Number(campo.value)]
+                )),
                 activo: enEdicion?.activo ?? true,
                 servicios: [...elegidos].map((casilla) => Number(casilla.value))
             }
@@ -149,6 +191,8 @@ formulario.addEventListener('submit', (evento) => {
         return `Barbero guardado: ${nombreCompleto(barbero)}`;
     });
 });
+
+el('comision').addEventListener('input', mostrarGeneral);
 
 el('cancelar').addEventListener('click', () => mostrarFormulario());
 

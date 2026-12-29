@@ -41,16 +41,15 @@
                 <label for="telefono">Teléfono (opcional)</label>
                 <input id="telefono" type="tel" maxlength="30">
 
-                <label for="comision">Comisión (% de cada servicio que cobra
-                    el barbero)</label>
+                <label for="comision">Comisión general (% que cobra el barbero)</label>
                 <input id="comision" type="number" min="0" max="100"
                        step="0.01" inputmode="decimal" required
                        aria-describedby="ayuda-comision">
-                <small id="ayuda-comision">Si no lleva comisión, poné 0. Un
-                    cambio vale para los turnos que completes desde ahora.</small>
+                <small id="ayuda-comision">Si no lleva comisión, poné 0.
+                    Abajo podés poner otro porcentaje para un servicio. Un cambio vale para los turnos que completes desde ahora.</small>
 
                 <fieldset>
-                    <legend>Servicios que realiza</legend>
+                    <legend>Servicios que realiza y su comisión</legend>
                     <div id="servicios"></div>
                     <p id="sin-servicios" hidden>Todavía no hay servicios.
                        <a href="/admin/servicios.html">Cargá el primero</a>

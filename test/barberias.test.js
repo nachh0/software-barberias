@@ -384,6 +384,70 @@ test('comisiones y balance', async () => {
     assert.equal((await ver('mes=2030-01')).total.turnos, 0);
 });
 
+test('comisión propia de un servicio', async () => {
+    const a = await armar('ca');
+    const barba = (await pedir('POST', '/api/servicios', { cookie: a.cookie,
+        datos: { nombre: 'Barba', precio: 100, duracion: 30 } })).datos;
+    const guardar = async (cambios) => (await pedir('PUT',
+        `/api/barberos/${a.barbero.id}`,
+        { cookie: a.cookie, datos: { ...PERSONA, activo: true, ...cambios } })).estado;
+    const propias = async () => (await pedir('GET', '/api/barberos',
+        { cookie: a.cookie })).datos[0].comisiones;
+    const servicios = [a.servicio.id, barba.id];
+    // Directo en la base: las reservas de todas las pruebas comparten un tope
+    const completar = async (servicio, horario) => {
+        const { rows: [{ id }] } = await pool.query(
+            `WITH c AS (INSERT INTO clientes (nombre, apellido, barberia_id)
+                 SELECT 'Juan', '', barberia_id FROM barberos WHERE id = $1
+                 RETURNING id, barberia_id)
+             INSERT INTO turnos (cliente_id, barbero_id, servicio_id,
+                 fecha_hora, barberia_id, estado)
+             SELECT id, $1, $2, $3, barberia_id, 'confirmado' FROM c
+             RETURNING id`,
+            [a.barbero.id, servicio.id, `${LUNES} ${horario}`]);
+        assert.equal((await pedir('PATCH', `/api/turnos/${id}/estado`,
+            { cookie: a.cookie, datos: { estado: 'completado' } })).estado, 200);
+    };
+    const comisiones = async () => (await pedir('GET',
+        `/api/balance?fecha=${LUNES}`, { cookie: a.cookie })).datos.total.comisiones;
+
+    for (const valor of [-1, 101, '40', null]) {
+        assert.equal(await guardar(
+            { servicios, comisiones: { [barba.id]: valor } }), 400);
+    }
+    assert.equal(await guardar({ servicios, comisiones: null }), 400);
+
+    // Completado sin porcentajes: toma el de su servicio al cargarlos
+    assert.equal(await guardar({ servicios }), 200);
+    await completar(barba, '09:00');
+    assert.equal(await guardar(
+        { servicios, comision: 40, comisiones: { [barba.id]: 25.5 } }), 200);
+    assert.deepEqual(await propias(), { [barba.id]: 25.5 });
+    assert.equal(await comisiones(), 25.5);
+
+    // El otro servicio usa el general; cambiar los dos no toca lo anterior
+    await completar(a.servicio, '09:30');
+    assert.equal(await comisiones(), 29.5);
+    assert.equal(await guardar(
+        { servicios, comision: 90, comisiones: { [barba.id]: 0 } }), 200);
+    assert.equal(await comisiones(), 29.5);
+
+    // Un 0 propio vale 0, no el general
+    await completar(barba, '10:00');
+    assert.equal(await comisiones(), 29.5);
+
+    // Sin mandarlas se conservan; vacías vuelven al general
+    assert.equal(await guardar({ servicios }), 200);
+    assert.deepEqual(await propias(), { [barba.id]: 0 });
+    assert.equal(await guardar({ servicios, comisiones: {} }), 200);
+    assert.deepEqual(await propias(), {});
+
+    // El público no ve porcentajes
+    const { datos: [publico] } =
+        await pedir('GET', `/api/barberos?barberia=${a.slug}`);
+    assert.deepEqual(Object.keys(publico), ['id', 'nombre', 'apellido', 'servicios']);
+});
+
 test('la clave vencida bloquea panel y reservas hasta renovar', async () => {
     const v = await armar('v');
     const { cookie, slug } = v;
