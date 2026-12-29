@@ -22,17 +22,51 @@ exports.mismoCelular = (uno, otro) => {
     return normalizar(uno) === normalizar(otro);
 };
 
-// Enlace que abre WhatsApp con la confirmación escrita, o null sin celular útil
-exports.enlaceConfirmacion = (turno) => {
-    const numero = numeroWhatsapp(turno.telefono);
-    if (!numero) return null;
+// Enlace que abre WhatsApp con el texto escrito, o null sin celular útil
+function enlace(telefono, texto) {
+    const numero = numeroWhatsapp(telefono);
 
+    return numero && `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+}
+
+function describir(turno) {
     const dia = new Date(`${turno.fecha}T12:00Z`).toLocaleDateString('es-AR', {
         weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'
     });
-    const texto = `Hola ${turno.cliente.split(' ')[0]}, tu turno está confirmado: ` +
-        `${turno.servicio} con ${turno.barbero}, ${dia} a las ${turno.hora}. ` +
-        '¡Te esperamos!';
 
-    return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+    return {
+        nombre: turno.cliente.split(' ')[0],
+        detalle: `${turno.servicio} con ${turno.barbero}`,
+        cuando: `${dia} a las ${turno.hora}`
+    };
+}
+
+exports.enlaceConfirmacion = (turno) => {
+    const { nombre, detalle, cuando } = describir(turno);
+
+    return enlace(turno.telefono,
+        `Hola ${nombre}, tu turno está confirmado: ${detalle}, ${cuando}. ` +
+        '¡Te esperamos!');
+};
+
+// `linkCancelar` lleva a la pantalla donde el cliente cancela con su celular.
+// Un turno que ya empezó no se recuerda.
+// shortcut: hora fija de Argentina, cambiar al sumar barberías de otro país
+exports.enlaceRecordatorio = (turno, barberia, linkCancelar, ahora = new Date()) => {
+    const enArgentina = (momento) => momento.toLocaleString('sv-SE', {
+        timeZone: 'America/Argentina/Buenos_Aires'
+    });
+    if (`${turno.fecha} ${turno.hora}` <= enArgentina(ahora).slice(0, 16)) {
+        return null;
+    }
+
+    const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
+    const cerca = turno.fecha === enArgentina(ahora).slice(0, 10) ? 'hoy '
+        : turno.fecha === enArgentina(manana).slice(0, 10) ? 'mañana ' : '';
+    const { nombre, detalle, cuando } = describir(turno);
+
+    return enlace(turno.telefono,
+        `Hola ${nombre}, te recordamos tu turno en ${barberia}: ${detalle}, ` +
+        `${cerca}${cuando}. ¿Nos confirmás que venís? ` +
+        `Si no podés, cancelalo acá: ${linkCancelar}`);
 };

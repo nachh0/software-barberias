@@ -1,5 +1,7 @@
 const pool = require('../config/db');
-const { enlaceConfirmacion, mismoCelular } = require('../utils/whatsapp');
+const {
+    enlaceConfirmacion, enlaceRecordatorio, mismoCelular
+} = require('../utils/whatsapp');
 const { medioValido, montoValido } = require('../utils/caja');
 
 // Horarios libres de un barbero para un servicio y un día.
@@ -30,7 +32,8 @@ const SQL_DISPONIBLES = `
       )
       AND NOT EXISTS (
           SELECT 1 FROM bloqueos bl
-          WHERE bl.barbero_id = b.id
+          WHERE bl.barberia_id = b.barberia_id
+            AND (bl.barbero_id IS NULL OR bl.barbero_id = b.id)
             AND bl.fecha_hora_inicio
                 < inicio + make_interval(mins => s.duracion)
             AND bl.fecha_hora_fin > inicio
@@ -367,9 +370,14 @@ exports.listarTurnos = async (req, res) => {
             ]
         );
 
+        const { nombre, slug } = req.barberia;
+        const linkCancelar =
+            `${req.protocol}://${req.get('host')}/reservas/${slug}#cancelar`;
+
         res.json(rows.map((turno) => ({
             ...turno,
-            whatsapp: enlaceConfirmacion(turno)
+            whatsapp: enlaceConfirmacion(turno),
+            recordatorio: enlaceRecordatorio(turno, nombre, linkCancelar)
         })));
     } catch (error) {
         console.error('Error al listar turnos:', error.message);

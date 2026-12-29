@@ -374,6 +374,49 @@ dialog button[type="submit"] {
     background: #7a5a24;
 }
 
+.cierres {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cierres > li {
+    padding: 16px 0;
+    border-top: 1px solid #ddd;
+}
+
+.cierres > li > strong {
+    display: block;
+}
+
+.cierres > li > strong::first-letter {
+    text-transform: uppercase;
+}
+
+.cierres p {
+    margin: 6px 0 12px;
+}
+
+.cierres .aviso {
+    margin-bottom: 12px;
+}
+
+.cierres .aviso ul {
+    padding-left: 20px;
+}
+
+.cierres .aviso li {
+    padding: 6px 0;
+}
+
+.cierres .aviso a {
+    color: #7a5a24;
+}
+
+.cierres button {
+    min-height: 44px;
+}
+
 .aviso {
     padding: 12px;
     background: #fbf3e4;

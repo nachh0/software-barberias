@@ -22,14 +22,16 @@ async function consultar(url, opciones) {
     return datos;
 }
 
-function enlaceWhatsapp(turno) {
+function enlaceWhatsapp(turno, texto, url) {
     const enlace = document.createElement('a');
-    enlace.href = turno.whatsapp;
+    enlace.href = url;
     enlace.target = '_blank';
     enlace.rel = 'noopener';
     enlace.className = 'whatsapp';
-    enlace.textContent = 'Avisar por WhatsApp';
-    enlace.setAttribute('aria-label', `Avisar por WhatsApp a ${turno.cliente}`);
+    enlace.textContent = texto;
+    enlace.setAttribute(
+        'aria-label', `${texto} por WhatsApp a ${turno.cliente}, ${turno.hora}`
+    );
     return enlace;
 }
 
@@ -138,7 +140,15 @@ function agregarTurnos(tabla, turnos, conFecha) {
         const acciones = fila.insertCell();
 
         if (turno.estado === 'confirmado' && turno.whatsapp) {
-            acciones.append(enlaceWhatsapp(turno));
+            acciones.append(
+                enlaceWhatsapp(turno, 'Enviar confirmación', turno.whatsapp)
+            );
+        }
+
+        if (turno.estado === 'confirmado' && turno.recordatorio) {
+            acciones.append(
+                enlaceWhatsapp(turno, 'Enviar recordatorio', turno.recordatorio)
+            );
         }
 
         for (const [texto, estado] of ACCIONES[turno.estado] || []) {
@@ -206,7 +216,7 @@ function avisar(turno) {
         return;
     }
 
-    mensaje.append(enlaceWhatsapp(turno));
+    mensaje.append(enlaceWhatsapp(turno, 'Enviar confirmación', turno.whatsapp));
     window.open(turno.whatsapp, '_blank', 'noopener');
 }
 
@@ -257,7 +267,9 @@ if (cobro) {
     });
 }
 
-fecha.value = fechaLocal(new Date());
+// Desde los días cerrados se llega con un día elegido
+fecha.value = new URLSearchParams(location.search).get('fecha');
+fecha.value ||= fechaLocal(new Date());
 
 fecha.addEventListener('change', () => {
     mensaje.textContent = '';

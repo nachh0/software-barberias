@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { enlaceConfirmacion } = require('../utils/whatsapp');
+const { enlaceConfirmacion, enlaceRecordatorio } = require('../utils/whatsapp');
 const limite = require('../middleware/limite');
 
 const turno = {
@@ -27,6 +27,28 @@ test('enlace de WhatsApp', () => {
     assert.equal(url.searchParams.get('text'),
         'Hola Juan, tu turno está confirmado: Corte & barba con Ana López, ' +
         'miércoles, 30 de diciembre a las 11:00. ¡Te esperamos!');
+});
+
+test('recordatorio de WhatsApp', () => {
+    const link = 'https://ejemplo.com/reservas/uno#cancelar';
+    const texto = (ahora, telefono = '1155550000') => {
+        const url = enlaceRecordatorio(
+            { ...turno, telefono }, 'Barbería Uno', link, new Date(ahora)
+        );
+        return url && new URL(url).searchParams.get('text');
+    };
+
+    assert.equal(texto('2026-12-28T12:00-03:00'),
+        'Hola Juan, te recordamos tu turno en Barbería Uno: Corte & barba ' +
+        'con Ana López, miércoles, 30 de diciembre a las 11:00. ' +
+        `¿Nos confirmás que venís? Si no podés, cancelalo acá: ${link}`);
+
+    // El día es el de Argentina: a las 23:30 en UTC ya es el siguiente
+    assert.match(texto('2026-12-29T23:30-03:00'), /mañana miércoles/);
+    assert.match(texto('2026-12-30T00:00-03:00'), /hoy miércoles/);
+    assert.match(texto('2026-12-30T10:59-03:00'), /hoy miércoles/);
+    assert.equal(texto('2026-12-30T11:00-03:00'), null);
+    assert.equal(texto('2026-12-28T12:00-03:00', '55550000'), null);
 });
 
 test('límite por clave y por ventana', (t) => {

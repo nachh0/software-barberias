@@ -23,7 +23,7 @@ app.use((req, res, next) => {
     req.session = rol ? { usuario: { rol, barberia_id: 1 } } : {};
     next();
 });
-for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios', 'horarios', 'balance']) {
+for (const ruta of ['clientes', 'barberos', 'servicios', 'turnos', 'usuarios', 'horarios', 'bloqueos', 'balance']) {
     app.use(`/${ruta}`, require(`../routes/${ruta}`));
 }
 
@@ -46,6 +46,8 @@ test('permisos de la API', async (t) => {
         ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
         ['PATCH', '/turnos/1/estado'], ['POST', '/turnos/panel'],
         ['GET', '/horarios'], ['PUT', '/horarios'],
+        ['GET', '/bloqueos'], ['POST', '/bloqueos'],
+        ['DELETE', '/bloqueos/1'],
         ['GET', '/balance'], ['POST', '/balance/movimientos'],
         ['DELETE', '/balance/movimientos/1']
     ];
