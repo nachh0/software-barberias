@@ -15,7 +15,7 @@ async function llamar(accion, req) {
         status(codigo) { this.codigo = codigo; return this; },
         json(datos) { this.datos = datos; }
     };
-    await accion({ barberia: { id: 1 }, ...req }, res);
+    await accion({ barberia: { id: 1 }, get: () => 'localhost', ...req }, res);
     return res;
 }
 
