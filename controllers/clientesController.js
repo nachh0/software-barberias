@@ -4,7 +4,8 @@ const pool = require('../config/db');
 exports.obtenerClientes = async (req, res) => {
     try {
         const resultado = await pool.query(
-            'SELECT * FROM clientes ORDER BY nombre, apellido'
+            'SELECT * FROM clientes WHERE barberia_id = $1 ORDER BY nombre, apellido',
+            [req.barberia.id]
         );
 
         res.json(resultado.rows);
@@ -29,10 +30,10 @@ exports.crearCliente = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            `INSERT INTO clientes (nombre, apellido, telefono)
-             VALUES ($1, $2, $3)
+            `INSERT INTO clientes (nombre, apellido, telefono, barberia_id)
+             VALUES ($1, $2, $3, $4)
              RETURNING *`,
-            [nombre.trim(), apellido.trim(), telefono || null]
+            [nombre.trim(), apellido.trim(), telefono || null, req.barberia.id]
         );
 
         res.status(201).json(resultado.rows[0]);
@@ -60,9 +61,9 @@ exports.actualizarCliente = async (req, res) => {
         const resultado = await pool.query(
             `UPDATE clientes
              SET nombre = $1, apellido = $2, telefono = $3
-             WHERE id = $4
+             WHERE id = $4 AND barberia_id = $5
              RETURNING *`,
-            [nombre.trim(), apellido.trim(), telefono || null, id]
+            [nombre.trim(), apellido.trim(), telefono || null, id, req.barberia.id]
         );
 
         if (resultado.rowCount === 0) {
@@ -84,8 +85,8 @@ exports.eliminarCliente = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            'DELETE FROM clientes WHERE id = $1 RETURNING id',
-            [id]
+            'DELETE FROM clientes WHERE id = $1 AND barberia_id = $2 RETURNING id',
+            [id, req.barberia.id]
         );
 
         if (resultado.rowCount === 0) {
@@ -105,4 +106,4 @@ exports.eliminarCliente = async (req, res) => {
         console.error(error.message);
         res.status(500).json({ error: 'Error al eliminar cliente' });
     }
-};
+};

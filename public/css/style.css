@@ -106,3 +106,63 @@ th {
 #mensaje {
     min-height: 20px;
 }
+
+[hidden] {
+    display: none !important;
+}
+
+header:has(.titulo) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.titulo {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+header button {
+    border: 1px solid #c5a46d;
+}
+
+.logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: white;
+}
+
+.angosto {
+    max-width: 460px;
+}
+
+.boton {
+    display: inline-block;
+    background: #181818;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+form button[type="submit"] {
+    margin-top: 10px;
+    padding: 12px 16px;
+    background: #8a672f;
+}
+
+.enlace {
+    background: none;
+    color: #7a5a26;
+    padding: 8px 0;
+    text-decoration: underline;
+}
+
+.enlace:hover {
+    background: none;
+    color: #222;
+}

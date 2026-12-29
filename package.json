@@ -5,7 +5,10 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon app.js"
+    "dev": "nodemon app.js",
+    "clave": "node scripts/generar-clave.js",
+    "contrasena": "node scripts/restablecer-contrasena.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "dotenv": "^18.0.10",

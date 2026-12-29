@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingreso de dueños</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/ingresar.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Software de Barbería</h1>
+        <p>Ingreso de dueños</p>
+    </header>
+
+    <main class="angosto">
+        <section class="panel" id="seccion-ingresar">
+            <h2>Iniciar sesión</h2>
+
+            <form id="form-ingresar">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" required
+                       autocomplete="username">
+
+                <label for="contrasena">Contraseña</label>
+                <input id="contrasena" name="contrasena" type="password"
+                       required autocomplete="current-password">
+
+                <button type="submit">Ingresar</button>
+                <p role="alert"></p>
+            </form>
+
+            <button type="button" class="enlace" id="ir-registrar">
+                Tengo una clave y quiero crear mi barbería
+            </button>
+        </section>
+
+        <section class="panel" id="seccion-registrar" hidden>
+            <h2>Crear mi barbería</h2>
+
+            <form id="form-registrar">
+                <label for="clave">Clave de activación</label>
+                <input id="clave" name="clave" required maxlength="40"
+                       autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX">
+
+                <label for="nombre">Nombre de la barbería</label>
+                <input id="nombre" name="nombre" required maxlength="100">
+
+                <label for="email-nuevo">Email</label>
+                <input id="email-nuevo" name="email" type="email" required
+                       autocomplete="username">
+
+                <label for="contrasena-nueva">
+                    Contraseña (mínimo 8 caracteres)
+                </label>
+                <input id="contrasena-nueva" name="contrasena" type="password"
+                       required minlength="8" maxlength="200"
+                       autocomplete="new-password">
+
+                <button type="submit">Crear barbería</button>
+                <p role="alert"></p>
+            </form>
+
+            <button type="button" class="enlace" id="ir-ingresar">
+                Ya tengo cuenta
+            </button>
+        </section>
+    </main>
+</body>
+</html>

@@ -15,7 +15,8 @@ function datosValidos({ nombre, precio, duracion }) {
 exports.obtenerServicios = async (req, res) => {
     try {
         const resultado = await pool.query(
-            'SELECT * FROM servicios ORDER BY nombre'
+            'SELECT * FROM servicios WHERE barberia_id = $1 ORDER BY nombre',
+            [req.barberia.id]
         );
 
         res.json(resultado.rows);
@@ -41,10 +42,10 @@ exports.crearServicio = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            `INSERT INTO servicios (nombre, precio, duracion)
-             VALUES ($1, $2, $3)
+            `INSERT INTO servicios (nombre, precio, duracion, barberia_id)
+             VALUES ($1, $2, $3, $4)
              RETURNING *`,
-            [nombre.trim(), precio, duracion]
+            [nombre.trim(), precio, duracion, req.barberia.id]
         );
 
         res.status(201).json(resultado.rows[0]);
@@ -73,9 +74,9 @@ exports.actualizarServicio = async (req, res) => {
         const resultado = await pool.query(
             `UPDATE servicios
              SET nombre = $1, precio = $2, duracion = $3
-             WHERE id = $4
+             WHERE id = $4 AND barberia_id = $5
              RETURNING *`,
-            [nombre.trim(), precio, duracion, id]
+            [nombre.trim(), precio, duracion, id, req.barberia.id]
         );
 
         if (resultado.rowCount === 0) {
@@ -99,8 +100,8 @@ exports.eliminarServicio = async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            'DELETE FROM servicios WHERE id = $1 RETURNING id',
-            [id]
+            'DELETE FROM servicios WHERE id = $1 AND barberia_id = $2 RETURNING id',
+            [id, req.barberia.id]
         );
 
         if (resultado.rowCount === 0) {
@@ -122,4 +123,4 @@ exports.eliminarServicio = async (req, res) => {
             error: 'Error al eliminar el servicio'
         });
     }
-};
+};

@@ -160,6 +160,3 @@ function limpiarFormulario() {
 }
 
 cancelar.addEventListener('click', limpiarFormulario);
-
-// Cargar clientes al abrir la página
-cargarClientes();
