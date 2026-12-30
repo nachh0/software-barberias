@@ -1,20 +1,20 @@
-// Pedidos y elementos que comparten las pantallas del panel. Usa selector.js
+// Pedidos y elementos que comparten las pantallas del panel. Usa selector.js y
+// comun.js
 const el = (id) => document.getElementById(id);
 
 async function consultar(url, method = 'GET', datos) {
-    const respuesta = await fetch(url, {
-        method,
-        ...(datos && {
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(datos)
-        })
-    });
-
-    if (respuesta.status === 401) location.href = '/login.html';
-
-    const contenido = await respuesta.json();
-    if (!respuesta.ok) throw new Error(contenido.error);
-    return contenido;
+    try {
+        return await pedir(url, {
+            method,
+            ...(datos && {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+        });
+    } catch (error) {
+        if (error.estado === 401) location.href = '/login.html';
+        throw error;
+    }
 }
 
 function crearBoton(texto, descripcion, accion, clase = '') {
@@ -36,12 +36,25 @@ async function conAviso(boton, aviso, tarea) {
     boton.disabled = true;
 
     try {
-        aviso.textContent = await tarea();
-        aviso.className = 'exito';
+        avisar(aviso, await tarea(), 'exito');
     } catch (error) {
-        aviso.textContent = error.message;
-        aviso.className = 'error';
+        avisar(aviso, error.message, 'error');
     } finally {
         boton.disabled = false;
     }
+}
+
+// Cerrar un formulario a mitad de una edición es lo mismo que cancelarla: si
+// no, el botón seguiría diciendo "Editar" y no se podría agregar otro.
+// `terminar` vuelve al modo agregar
+let botonEdicion = null;
+
+function alCerrarEdicion(panel, editando, terminar) {
+    panel.addEventListener('toggle', () => {
+        if (!panel.open && editando()) terminar();
+    });
+    el('cancelar').addEventListener('click', () => {
+        terminar();
+        botonEdicion?.focus();
+    });
 }

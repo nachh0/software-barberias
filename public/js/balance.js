@@ -1,12 +1,13 @@
 const plata = (campo) => (fila) => pesos.format(fila[campo]);
+// La primera es la que se ve siempre en el celular; el resto se despliega
 const BARBEROS = [
+    ['Falta pagarle', plata('a_pagar')],
     ['Turnos', (fila) => fila.turnos],
     ['Cobrado', plata('cobrado')],
     ['Comisión', plata('comisiones')],
     ['Propinas', plata('propinas')],
     ['Saldo anterior', plata('anterior')],
-    ['Adelantos y pagos', plata('pagado')],
-    ['Falta pagarle', plata('a_pagar')]
+    ['Adelantos y pagos', plata('pagado')]
 ];
 const DIAS = [
     ['Turnos', (fila) => fila.turnos],
@@ -120,27 +121,67 @@ function mostrarColumnas(dias, mes) {
     return figura;
 }
 
+// En el celular cada renglón se apila, y ahí el navegador deja de tratarla como
+// tabla: los roles la conservan para un lector de pantalla
 function mostrarTabla(primera, columnas, filas, nombre) {
-    const tabla = crear('table', '', 'agenda cifras');
-    const titulos = tabla.createTHead().insertRow();
+    const conRol = (elemento, rol) => {
+        elemento.setAttribute('role', rol);
+        return elemento;
+    };
+    const tabla = conRol(crear('table', '', 'agenda cifras'), 'table');
+    const cabeza = conRol(tabla.createTHead(), 'rowgroup');
+    const titulos = conRol(cabeza.insertRow(), 'row');
     titulos.append(...[primera, ...columnas.map(([titulo]) => titulo)]
-        .map((titulo) => crear('th', titulo)));
+        .map((titulo) => {
+            const celda = conRol(crear('th', titulo), 'columnheader');
+            celda.scope = 'col';
+            return celda;
+        }));
 
-    const cuerpo = tabla.createTBody();
+    const cuerpo = conRol(tabla.createTBody(), 'rowgroup');
     for (const fila of filas) {
-        const renglon = cuerpo.insertRow();
-        renglon.insertCell().textContent = nombre(fila);
+        const renglon = conRol(cuerpo.insertRow(), 'row');
+        const titular = conRol(crear('th', nombre(fila)), 'rowheader');
+        titular.scope = 'row';
+        renglon.append(titular);
 
         for (const [titulo, valor] of columnas) {
-            const celda = renglon.insertCell();
+            const celda = conRol(renglon.insertCell(), 'cell');
+            const contenido = valor(fila);
             celda.dataset.titulo = titulo;
-            celda.append(valor(fila));
+            celda.append(contenido);
+            // En el celular no se muestran los que están en cero
+            if (contenido === 0 || contenido === pesos.format(0)) {
+                celda.className = 'cero';
+            }
         }
     }
 
     const contenedor = crear('div', '', 'tabla-contenedor');
     contenedor.append(tabla);
     return contenedor;
+}
+
+// En el celular la tabla muestra solo la primera columna hasta pedir el resto
+function conDesglose(contenedor) {
+    const tabla = contenedor.querySelector('table');
+    const boton = crear('button', 'Ver el detalle', 'secundario ver-detalle');
+    tabla.classList.add('resumida');
+    boton.type = 'button';
+    boton.setAttribute('aria-expanded', 'false');
+    boton.addEventListener('click', () => {
+        const resumida = tabla.classList.toggle('resumida');
+        boton.setAttribute('aria-expanded', !resumida);
+        boton.textContent = resumida ? 'Ver el detalle' : 'Ocultar el detalle';
+    });
+    contenedor.append(boton);
+    return contenedor;
+}
+
+function plegar(titulo, contenido) {
+    const detalles = crear('details', '', 'plegado');
+    detalles.append(crear('summary', titulo), contenido);
+    return detalles;
 }
 
 const nombreDia = (fecha) =>
@@ -205,11 +246,14 @@ async function cargar(campo, parametro, destino, conDias) {
             partes.push(crear('p', 'No hay turnos completados.'));
         }
 
+        const conMovimiento = balance.barberos.filter((fila) =>
+            fila.turnos || fila.anterior || fila.pagado || fila.a_pagar);
         agregar('Por barbero',
             'Falta pagarle: comisión, propinas y saldo anterior, menos ' +
                 'adelantos y pagos. Si es negativo, le pagaste de más y se ' +
                 'descuenta de lo que gane después.',
-            'Barbero', BARBEROS, balance.barberos, (fila) => fila.barbero);
+            'Barbero', BARBEROS, conMovimiento, (fila) => fila.barbero);
+        if (conMovimiento.length > 0) conDesglose(partes.at(-1));
         agregar('Por medio de pago',
             'Entró: cobros y propinas. Salió: gastos, adelantos y pagos.',
             'Medio de pago', PAGOS, balance.medios,
@@ -222,16 +266,22 @@ async function cargar(campo, parametro, destino, conDias) {
                 partes.push(crear('h3', 'Cobrado por día'),
                     mostrarColumnas(balance.dias, periodo));
             }
-            agregar('Detalle por día', '', 'Día', DIAS, balance.dias,
-                (fila) => nombreDia(fila.fecha));
+            if (balance.dias.length > 0) {
+                partes.push(plegar('Detalle por día', mostrarTabla(
+                    'Día', DIAS, balance.dias, (fila) => nombreDia(fila.fecha)
+                )));
+            }
         }
 
         destino.replaceChildren(...partes);
-        el('mensaje').textContent = '';
     } catch (error) {
+        if (periodo !== campo.value) return;
+
         // Sin esto quedarían a la vista los números del período anterior
-        if (periodo === campo.value) destino.replaceChildren();
-        el('mensaje').textContent = error.message;
+        const aviso = crear('div');
+        destino.replaceChildren(aviso);
+        avisarFallo(aviso, error,
+            () => cargar(campo, parametro, destino, conDias));
     }
 }
 
@@ -257,6 +307,14 @@ el('mes').addEventListener('change', cargarMes);
 cargarDia();
 cargarMes();
 
+// Se ve un período por vez
+mostrarOpciones(el('periodo'), 'periodo', [
+    { valor: 'dia', cara: ['Día'] }, { valor: 'mes', cara: ['Mes'] }
+], 'dia', (elegido) => {
+    el('seccion-dia').hidden = elegido !== 'dia';
+    el('seccion-mes').hidden = elegido !== 'mes';
+});
+
 async function eliminar(movimiento, boton) {
     if (!confirm(`¿Eliminar ${descripcion(movimiento)}? No se puede deshacer.`)) {
         return;
@@ -273,8 +331,9 @@ async function eliminar(movimiento, boton) {
 
     await Promise.all([cargarDia(), cargarMes()]);
     boton.disabled = false;
-    el('mensaje').textContent =
-        error ? error.message : `Se eliminó: ${descripcion(movimiento)}.`;
+    avisar(el('mensaje'),
+        error ? error.message : `Se eliminó: ${descripcion(movimiento)}.`,
+        error ? 'error' : 'exito');
 }
 
 const tipoElegido = () => valorElegido(el('form-movimiento'), 'tipo');
@@ -334,6 +393,4 @@ mostrarMedios(el('mov-medio'), 'medio');
 mostrarTipos('gasto');
 el('mov-fecha').value = el('fecha').value;
 mostrarCampos();
-cargarBarberos().catch((error) => {
-    el('mensaje-movimiento').textContent = error.message;
-});
+conReintento(el('mensaje-movimiento'), cargarBarberos);

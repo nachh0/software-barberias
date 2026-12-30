@@ -1,17 +1,4 @@
-const el = (id) => document.getElementById(id);
-
-async function enviar(url, method, body, tipo = 'application/json') {
-    const respuesta = await fetch(url, {
-        method, body, headers: { 'Content-Type': tipo }
-    });
-
-    if (respuesta.status === 401) location.href = '/login.html';
-
-    const datos = await respuesta.json();
-    if (!respuesta.ok) throw new Error(datos.error);
-    return datos;
-}
-
+// Usa comun.js, api.js y panel.js
 async function cargar() {
     const barberia = await cargarEncabezado();
     if (!barberia) return;
@@ -72,10 +59,10 @@ function dibujarQr(link, nombre) {
 el('copiar-link').addEventListener('click', async () => {
     try {
         await navigator.clipboard.writeText(el('link-reservas').href);
-        el('mensaje-reservas').textContent = 'Link copiado.';
+        avisar(el('mensaje-reservas'), 'Link copiado.', 'exito');
     } catch {
-        el('mensaje-reservas').textContent =
-            'No se pudo copiar. Mantené apretado el link y copialo desde ahí.';
+        avisar(el('mensaje-reservas'), 'No se pudo copiar. Mantené apretado ' +
+            'el link y copialo desde ahí.', 'error');
     }
 });
 
@@ -88,9 +75,9 @@ el('descargar-qr').addEventListener('click', () => {
 
 // Una barbería nueva no recibe reservas hasta cargar estos tres datos
 async function mostrarFaltante() {
-    const barberos = (await enviar('/api/barberos', 'GET'))
+    const barberos = (await consultar('/api/barberos'))
         .filter((b) => b.activo);
-    const servicios = await enviar('/api/servicios', 'GET');
+    const servicios = await consultar('/api/servicios');
     let paso;
 
     if (servicios.length === 0) {
@@ -116,35 +103,30 @@ function alEnviar(idFormulario, idMensaje, tarea) {
     el(idFormulario).addEventListener('submit', async (evento) => {
         evento.preventDefault();
 
-        const boton = evento.target.querySelector('button');
-        boton.disabled = true;
-
-        try {
+        conAviso(evento.submitter, el(idMensaje), async () => {
             const datos = await tarea();
             evento.target.reset();
             await cargar();
-            el(idMensaje).textContent = datos.mensaje;
-        } catch (error) {
-            el(idMensaje).textContent = error.message;
-        } finally {
-            boton.disabled = false;
-        }
+            return datos.mensaje;
+        });
     });
 }
 
-alEnviar('form-clave', 'mensaje-clave', () => enviar(
-    '/api/barberia/renovar', 'POST', JSON.stringify({ clave: el('clave').value })
+alEnviar('form-clave', 'mensaje-clave', () => consultar(
+    '/api/barberia/renovar', 'POST', { clave: el('clave').value }
 ));
 
 alEnviar('form-barberia', 'mensaje', async () => {
     const logo = el('logo-nuevo').files[0];
     const nombre = el('nombre').value;
 
-    if (logo) await enviar('/api/barberia/logo', 'PUT', logo, logo.type);
+    if (logo) {
+        await pedir('/api/barberia/logo', {
+            method: 'PUT', headers: { 'Content-Type': logo.type }, body: logo
+        });
+    }
 
-    return enviar('/api/barberia', 'PUT', JSON.stringify({ nombre }));
+    return consultar('/api/barberia', 'PUT', { nombre });
 });
 
-cargar().catch((error) => {
-    el('mensaje-clave').textContent = error.message;
-});
+conReintento(el('mensaje-clave'), cargar);

@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Balance</title>
     <meta name="theme-color" content="#161616">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
     <script src="/js/api.js" defer></script>
     <script src="/js/dinero.js" defer></script>
     <script src="/js/balance.js" defer></script>
@@ -16,10 +18,14 @@
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
     <header>
         <img id="logo" class="logo" alt="" hidden>
         <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
-        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <div class="titulo">
+            <h1>Balance</h1>
+            <p id="nombre-barberia"></p>
+        </div>
         <nav class="secciones" aria-label="Secciones">
             <a href="/admin/">
                 <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
@@ -62,9 +68,9 @@
         </nav>
     </header>
 
-    <main>
+    <main id="contenido" tabindex="-1">
         <p>Suma los turnos completados, en el día en que fue el turno, y descuenta los gastos.</p>
-        <p id="mensaje" role="status"></p>
+        <div id="mensaje" role="status"></div>
 
         <details class="panel" id="nuevo">
             <summary><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#agregar"/></svg> Cargar gasto, adelanto o pago</summary>
@@ -94,21 +100,23 @@
 
                 <button type="submit">Guardar</button>
             </form>
-            <p id="mensaje-movimiento" role="status"></p>
+            <div id="mensaje-movimiento" role="status"></div>
         </details>
 
-        <section class="panel">
+        <div id="periodo" class="opciones periodo" role="radiogroup" aria-label="Período del balance"></div>
+
+        <section class="panel" id="seccion-dia">
             <h2>Balance del día</h2>
             <label for="fecha">Día</label>
             <input type="date" id="fecha" required>
-            <div id="balance-dia" aria-live="polite"></div>
+            <div id="balance-dia" aria-live="polite"><div class="espera"></div></div>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="seccion-mes" hidden>
             <h2>Balance del mes</h2>
             <label for="mes">Mes</label>
             <select id="mes"></select>
-            <div id="balance-mes" aria-live="polite"></div>
+            <div id="balance-mes" aria-live="polite"><div class="espera"></div></div>
         </section>
     </main>
 </body>

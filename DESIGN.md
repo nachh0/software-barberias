@@ -11,11 +11,15 @@ Oscuro, cálido y para tocar con el dedo. Se elige mirando: dibujos, iniciales, 
 - Ningún texto baja de 16px. La única excepción son los nombres de la barra de secciones del celular (15px).
 - Todo lo que se toca mide 44px de alto o más.
 - Para elegir entre pocas opciones, `mostrarOpciones` (`public/js/selector.js`) en lugar de un `<select>`. Son botones de radio: funcionan con teclado y lector de pantalla.
-- El dorado (`--acento`) marca lo elegido y la acción principal. No se usa de adorno.
+- El dorado (`--acento`) marca lo elegido y la acción principal. No se usa de adorno: contadores, iniciales, links e íconos van en los tonos de texto. El dibujo que ocupa el lugar del logo es la excepción.
 - Un estado lleva siempre ícono y texto, nunca solo color. Lo que no se puede elegir va tachado.
 - Los íconos salen de `public/img/iconos.svg` (Lucide), con el mismo trazo. Sin emojis.
 - El ícono de un servicio sale de su nombre (`iconoServicio`); si no reconoce ninguno, usa la tijera.
 - Letra: Figtree, servida desde `public/fonts`.
 - Balance: dorado para la barbería, azul para comisiones, rosa para gastos. Esos tres colores se distinguen con daltonismo; no sumar otros sin comprobarlo.
+- Los avisos se muestran con `avisar` (`public/js/comun.js`): verde si salió bien, rojo si falló, siempre con ícono. El error va junto a lo que falló; si puede servir probar de nuevo, lleva «Reintentar».
+- Mientras algo carga se ven bloques de espera (`.espera`), nunca una lista vacía.
+- Para cancelar un turno se pregunta con `confirmar`, no con la ventana del navegador, donde «Cancelar» se confunde.
+- En cada turno hay una sola acción principal; las demás van en «Más». Lo atendido se pliega.
 - En el celular las secciones van abajo; desde 1000px, al costado.
 - No inventar puntajes, reseñas ni fotos.

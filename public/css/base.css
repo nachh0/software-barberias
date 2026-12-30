@@ -35,6 +35,11 @@
     display: none !important;
 }
 
+/* El teclado no deja lo enfocado detrás de lo que queda fijo abajo */
+html {
+    scroll-padding-block: 24px 116px;
+}
+
 ::selection {
     background: var(--acento);
     color: var(--sobre-acento);
@@ -60,11 +65,24 @@ h1, h2, h3 {
 p {
     margin: 0;
     max-width: 68ch;
+    text-wrap: pretty;
 }
 
 a {
-    color: var(--acento);
+    color: inherit;
+    text-decoration-color: var(--borde-campo);
     text-underline-offset: 4px;
+}
+
+a:hover {
+    text-decoration-color: currentColor;
+}
+
+h1[tabindex],
+h2[tabindex],
+h3[tabindex],
+main {
+    outline: none;
 }
 
 :focus-visible {
@@ -238,12 +256,18 @@ legend {
     padding: 0;
 }
 
+/* Vacío no ocupa lugar, pero sigue en la página: si no, un lector de pantalla
+   puede perderse el primer aviso */
 [role="status"]:empty {
-    display: none;
+    position: absolute;
+    padding: 0;
+    box-shadow: none;
 }
 
 .exito,
 .error {
+    display: flex;
+    gap: 12px;
     padding: 14px 16px;
     border-radius: 14px;
     background: var(--verde-fondo);
@@ -256,8 +280,116 @@ legend {
     color: var(--rojo);
 }
 
+.texto {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.acciones,
+.botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.texto .acciones {
+    margin-top: 12px;
+    color: var(--texto);
+}
+
+.botones > * {
+    flex: 1 1 auto;
+}
+
 .nota {
     color: var(--suave);
+}
+
+.estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 8px;
+    border-radius: 14px;
+    background: var(--celda);
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.estado .icono {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.25;
+}
+
+.estado.pendiente {
+    background: #3d3118;
+    color: var(--acento-activo);
+}
+
+.estado.confirmado {
+    background: var(--verde-fondo);
+    color: var(--verde);
+}
+
+.estado.cancelado {
+    background: var(--rojo-fondo);
+    color: var(--rojo);
+}
+
+dialog {
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--hoja);
+    color: var(--texto);
+    overflow: auto;
+}
+
+dialog::backdrop {
+    background: #000000b8;
+}
+
+dialog h2 {
+    margin-bottom: 12px;
+    font-size: 26px;
+}
+
+dialog p {
+    margin-bottom: 20px;
+}
+
+/* Lugar de lo que todavía está cargando */
+.espera {
+    min-height: 84px;
+    border-radius: var(--radio);
+    background: var(--celda);
+    animation: espera 1.2s ease-in-out infinite alternate;
+}
+
+.de-horas .espera {
+    min-height: 56px;
+}
+
+.de-servicios .espera {
+    min-height: 148px;
+}
+
+.de-barberos .espera {
+    width: 76px;
+    height: 76px;
+    min-height: 0;
+    margin: 4px auto 38px;
+    border-radius: 50%;
+}
+
+@keyframes espera {
+    to {
+        opacity: 0.5;
+    }
 }
 
 /* Opciones para tocar: cada una es un botón de radio con su dibujo encima */
@@ -296,7 +428,7 @@ legend {
     border-radius: var(--radio);
     background: var(--celda);
     text-align: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     hyphens: auto;
     transition: background-color 0.18s ease-out, border-color 0.18s ease-out,
         color 0.18s ease-out;
@@ -331,7 +463,7 @@ legend {
     height: 52px;
     border-radius: 50%;
     background: var(--celda-activa);
-    color: var(--acento);
+    color: var(--texto);
     font-size: 20px;
     font-weight: 700;
     line-height: 1;
@@ -387,8 +519,18 @@ legend {
     margin-bottom: 4px;
 }
 
-.de-servicios .precio {
+.duracion {
+    display: block;
+    color: var(--suave);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.de-servicios .duracion {
     margin-top: auto;
+}
+
+.de-servicios .precio {
     font-size: 19px;
     font-weight: 800;
 }
@@ -403,8 +545,15 @@ legend {
 }
 
 /* Calendario: hoy y los 7 días que siguen */
+/* De a cuatro por renglón, o menos si la letra está agrandada */
 .de-dias {
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.de-dias > * {
+    flex: 1 1 calc(25% - 10px);
+    min-width: max-content;
 }
 
 .de-dias .cara {
@@ -440,6 +589,20 @@ legend {
 .de-horas input:checked + .cara {
     background: var(--acento) !important;
     color: var(--sobre-acento);
+}
+
+/* El contraste alto de Windows saca los fondos: lo elegido usa su color */
+@media (forced-colors: active) {
+    .opciones input:checked + .cara,
+    .opciones input:checked + .cara * {
+        background: transparent !important;
+        color: HighlightText !important;
+        forced-color-adjust: none;
+    }
+
+    .opciones input:checked + .cara {
+        background: Highlight !important;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

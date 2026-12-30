@@ -1,14 +1,7 @@
+// Usa comun.js
 // Nombre, logo y estado de la clave en el encabezado de todo el panel
 async function cargarEncabezado() {
-    const respuesta = await fetch('/api/barberia');
-
-    if (respuesta.status === 401) {
-        location.href = '/login.html';
-        return null;
-    }
-
-    const barberia = await respuesta.json();
-    if (!respuesta.ok) throw new Error(barberia.error);
+    const barberia = await consultar('/api/barberia');
 
     const paginaClave = '/admin/barberia.html';
 
@@ -35,9 +28,8 @@ async function cargarEncabezado() {
 
 // La página de la barbería la llama por su cuenta, para usar los datos
 if (location.pathname !== '/admin/barberia.html') {
-    cargarEncabezado().catch((error) => {
-        document.getElementById('mensaje').textContent = error.message;
-    });
+    // Si falla, avisa la carga de la propia pantalla, que se puede reintentar
+    cargarEncabezado().catch(() => {});
 }
 
 // En el celular, las secciones que no entran en la barra se abren con "Más"
@@ -56,8 +48,11 @@ if (botonMas) {
         if (!secciones.contains(evento.target)) abrir(false);
     });
     document.addEventListener('keydown', (evento) => {
-        if (evento.key !== 'Escape') return;
+        if (evento.key !== 'Escape' || !secciones.classList.contains('abierta')) {
+            return;
+        }
         abrir(false);
+        botonMas.focus();
     });
 
     // Marca "Más" cuando la sección abierta está ahí adentro

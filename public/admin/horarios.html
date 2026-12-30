@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Horarios</title>
     <meta name="theme-color" content="#161616">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
     <script src="/js/api.js" defer></script>
     <script src="/js/horarios.js" defer></script>
     <script src="/js/dias-cerrados.js" defer></script>
@@ -16,10 +18,14 @@
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
     <header>
         <img id="logo" class="logo" alt="" hidden>
         <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
-        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <div class="titulo">
+            <h1>Horarios</h1>
+            <p id="nombre-barberia"></p>
+        </div>
         <nav class="secciones" aria-label="Secciones">
             <a href="/admin/">
                 <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
@@ -62,7 +68,7 @@
         </nav>
     </header>
 
-    <main>
+    <main id="contenido" tabindex="-1">
         <section class="panel">
             <h2>Horario semanal</h2>
             <p>Marcá los días que atiende cada barbero. Si corta al mediodía,
@@ -71,6 +77,8 @@
             <p id="sin-barberos" hidden>Todavía no hay barberos activos.
                <a href="/admin/barberos.html">Agregá uno</a> para cargar su
                horario.</p>
+
+            <div class="espera"></div>
 
             <form id="form-horarios" hidden>
                 <label for="barbero">Barbero</label>
@@ -86,7 +94,7 @@
                 <button type="submit" id="guardar">Guardar horario</button>
             </form>
 
-            <p id="mensaje" role="status"></p>
+            <div id="mensaje" role="status"></div>
         </section>
 
         <section class="panel">
@@ -113,11 +121,13 @@
                 <button type="submit">Cerrar días</button>
             </form>
 
-            <p id="mensaje-cierre" role="status"></p>
+            <div id="mensaje-cierre" role="status"></div>
 
             <h3>Días cerrados</h3>
             <p id="sin-cierres" hidden>No hay días cerrados.</p>
-            <ul id="cierres" class="cierres"></ul>
+            <ul id="cierres" class="cierres">
+                <li class="espera"></li>
+            </ul>
         </section>
     </main>
 </body>

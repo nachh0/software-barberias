@@ -11,7 +11,34 @@ header {
 }
 
 header h1 {
-    font-size: 24px;
+    font-size: 28px;
+}
+
+.titulo {
+    min-width: 0;
+}
+
+.titulo p {
+    color: var(--suave);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+/* Para quien usa teclado: aparece al enfocarlo */
+.saltar {
+    position: fixed;
+    z-index: 3;
+    top: 12px;
+    left: 12px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: var(--texto);
+    color: var(--fondo);
+    font-weight: 700;
+}
+
+.saltar:not(:focus) {
+    clip-path: inset(50%);
 }
 
 .logo {
@@ -38,6 +65,9 @@ span.logo {
     inset: auto 0 0;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
+    /* Con la letra agrandada los cinco nombres se pisarían */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     padding: 8px 8px max(8px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--borde);
     background: var(--hoja);
@@ -102,10 +132,6 @@ span.logo {
 }
 
 /* La agenda del barbero solo tiene el botón de salir */
-header p {
-    display: none;
-}
-
 header nav:not(.secciones) {
     margin-left: auto;
 }
@@ -130,12 +156,12 @@ main > * {
 
 .panel h2 {
     margin-bottom: 18px;
-    font-size: 26px;
+    font-size: 24px;
 }
 
 .panel h3 {
     margin: 32px 0 12px;
-    font-size: 21px;
+    font-size: 20px;
 }
 
 .panel p {
@@ -173,7 +199,7 @@ main > * {
     scroll-margin-top: 24px;
 }
 
-[role="status"] {
+[role="status"]:not(:empty, .nota) {
     padding: 14px 16px;
     border-radius: 14px;
     background: var(--celda);
@@ -181,7 +207,7 @@ main > * {
 }
 
 /* A la vista aunque la acción haya sido al final de una lista larga */
-main > [role="status"] {
+main > [role="status"]:not(:empty) {
     position: sticky;
     z-index: 1;
     top: 12px;
@@ -193,11 +219,11 @@ main > [role="status"] {
     margin: 18px 0 0;
 }
 
-[role="status"].exito {
+[role="status"].exito:not(:empty) {
     background: var(--verde-fondo);
 }
 
-[role="status"].error {
+[role="status"].error:not(:empty) {
     background: var(--rojo-fondo);
 }
 
@@ -242,6 +268,47 @@ details form {
     gap: 12px;
 }
 
+/* Detalle que se pliega: sin el dorado, que es para la acción principal */
+.plegado {
+    margin-top: 20px;
+}
+
+.plegado > summary,
+.plegado[open] > summary {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--celda);
+    color: var(--texto);
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.plegado > summary:hover {
+    background: var(--celda-activa);
+}
+
+.plegado > summary::after {
+    content: "";
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin: -4px 4px 0 auto;
+    border: solid currentColor;
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+    transition: transform 0.2s ease-out;
+}
+
+.plegado[open] > summary::after {
+    margin-top: 6px;
+    transform: rotate(225deg);
+}
+
+.plegado > :not(summary) {
+    margin-top: 16px;
+}
+
 /* Días de la agenda, con la cantidad de turnos de cada uno */
 .tira {
     margin-bottom: 16px;
@@ -256,8 +323,8 @@ details form {
     margin-top: 6px;
     padding: 2px 8px;
     border-radius: 99px;
-    background: var(--acento);
-    color: var(--sobre-acento);
+    background: var(--celda-activa);
+    color: var(--texto);
     font-size: 16px;
     font-weight: 750;
 }
@@ -272,16 +339,114 @@ input:checked + .cara .cuenta {
     color: var(--acento);
 }
 
+.otro-dia input {
+    flex: 1 1 170px;
+    width: auto;
+    min-width: 0;
+}
+
 .otro-dia {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 14px;
     max-width: 360px;
     white-space: nowrap;
 }
 
+.nombre-dia {
+    display: inline-block;
+}
+
 .nombre-dia::first-letter {
     text-transform: uppercase;
+}
+
+summary .cuenta {
+    margin: 0;
+    text-align: center;
+}
+
+.plegado + .plegado {
+    margin-top: 10px;
+}
+
+.plegado:first-child {
+    margin-top: 0;
+}
+
+.filtro {
+    margin-bottom: 20px;
+}
+
+.filtro .opciones,
+.periodo {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.periodo label {
+    flex: 1;
+}
+
+.filtro .cara,
+.periodo .cara {
+    min-height: 48px;
+    padding: 8px 18px;
+    border-radius: 14px;
+    font-weight: 650;
+}
+
+.periodo .cara {
+    background: var(--hoja);
+}
+
+.filtro input:checked + .cara,
+.periodo input:checked + .cara {
+    background: var(--acento);
+    color: var(--sobre-acento);
+}
+
+#buscador {
+    margin-bottom: 24px;
+}
+
+#buscar {
+    margin-top: 10px;
+}
+
+#cantidad:not(:empty) {
+    margin: 10px 0 0;
+}
+
+/* Separa los turnos que ya tendrían que haber empezado */
+.ahora {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    font-weight: 700;
+}
+
+.ahora::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: var(--borde-campo);
+}
+
+.ahora + .turno {
+    border-top: 0;
+}
+
+.lista .espera + .espera {
+    margin-top: 10px;
+}
+
+#balance-dia,
+#balance-mes,
+#pendientes .nota {
+    margin-top: 16px;
 }
 
 /* Turnos, servicios, barberos y clientes */
@@ -312,36 +477,33 @@ input:checked + .cara .cuenta {
 }
 
 .vacio {
-    flex-wrap: nowrap;
     align-items: center;
     color: var(--suave);
 }
 
-.vacio .icono,
+.vacio > .icono,
 .ficha > .icono {
     width: 36px;
     height: 36px;
     margin: 8px;
-    color: var(--acento);
+    color: var(--suave);
 }
 
-.cuando {
-    display: grid;
-    min-width: 84px;
-    line-height: 1.1;
+.turno {
+    gap: 12px 18px;
+    padding: 16px 0;
 }
 
-.cuando .hora {
-    font-size: 30px;
+.turno > .hora {
+    min-width: 76px;
+    font-size: 28px;
     font-weight: 800;
+    line-height: 1.05;
     font-variant-numeric: tabular-nums;
 }
 
-.cuando .fecha {
-    margin-bottom: 4px;
-    color: var(--acento);
-    font-size: 19px;
-    font-weight: 700;
+.turno .quien {
+    gap: 6px;
 }
 
 .quien {
@@ -386,51 +548,9 @@ a.dato {
     min-height: 44px;
 }
 
-.estado {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 12px 4px 8px;
-    border-radius: 14px;
-    background: var(--celda);
-    font-size: 17px;
-    font-weight: 650;
-}
-
-.turno .estado {
-    text-transform: capitalize;
-}
-
-.estado .icono {
-    width: 20px;
-    height: 20px;
-    stroke-width: 2.25;
-}
-
-.estado.pendiente {
-    background: #3d3118;
-    color: var(--acento-activo);
-}
-
-.estado.confirmado {
-    background: var(--verde-fondo);
-    color: var(--verde);
-}
-
-.estado.cancelado {
-    background: var(--rojo-fondo);
-    color: var(--rojo);
-}
-
 .inactiva .avatar,
 .inactiva .nombre {
     opacity: 0.65;
-}
-
-.acciones {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
 }
 
 .turno .acciones {
@@ -450,8 +570,13 @@ table .eliminar:hover {
     background: var(--rojo-fondo);
 }
 
+.mas-acciones {
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--fondo);
+}
+
 .destacado {
-    order: -1;
     background: var(--acento);
     color: var(--sobre-acento);
 }
@@ -473,7 +598,7 @@ table .eliminar:hover {
 }
 
 .opcion .icono {
-    color: var(--acento);
+    color: var(--suave);
 }
 
 .servicio {
@@ -529,6 +654,12 @@ table .eliminar:hover {
     font-variant-numeric: tabular-nums;
 }
 
+.con-error {
+    border-radius: 14px;
+    outline: 2px solid var(--rojo);
+    outline-offset: 6px;
+}
+
 .cierres {
     margin: 0;
     padding: 0;
@@ -562,11 +693,36 @@ table .eliminar:hover {
 }
 
 .aviso ul {
-    padding-left: 22px;
+    padding: 0;
+    list-style: none;
 }
 
 .aviso li {
     padding: 6px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 16px;
+}
+
+.aviso .icono {
+    margin-right: 8px;
+}
+
+.aviso a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.aviso li a::first-letter {
+    text-transform: uppercase;
+}
+
+/* Dentro de una frase, el lugar para tocar crece sin separar los renglones */
+p.aviso a {
+    display: inline;
+    padding-block: 12px;
 }
 
 /* Balance. Colores comprobados para daltonismo sobre este fondo */
@@ -699,13 +855,18 @@ th {
     font-weight: 650;
 }
 
-td:first-child {
+tbody th {
+    color: var(--texto);
     font-weight: 700;
+}
+
+.ver-detalle {
+    margin-top: 14px;
 }
 
 .link-reservas {
     display: inline-block;
-    padding: 6px 0;
+    padding: 8px 0;
     font-size: 20px;
     font-weight: 650;
     overflow-wrap: anywhere;
@@ -719,38 +880,18 @@ td:first-child {
     border-radius: var(--radio);
 }
 
-dialog {
-    width: min(520px, calc(100% - 32px));
-    max-height: calc(100dvh - 32px);
-    padding: 24px;
-    border: 0;
-    border-radius: 24px;
-    background: var(--hoja);
-    color: var(--texto);
-    overflow: auto;
-}
-
-dialog::backdrop {
-    background: #000000b8;
-}
-
-dialog h2 {
-    margin-bottom: 12px;
-    font-size: 26px;
-}
-
-dialog p {
-    margin-bottom: 20px;
-}
-
 @media (min-width: 701px) {
     .cifras th:not(:first-child),
     .cifras td:not(:first-child) {
         text-align: right;
     }
 
-    .tira {
-        grid-template-columns: repeat(8, 1fr);
+    .tira > * {
+        flex-basis: 0;
+    }
+
+    .ver-detalle {
+        display: none;
     }
 }
 
@@ -786,8 +927,14 @@ dialog p {
     }
 
     .agenda tr,
-    .agenda td {
+    .agenda td,
+    .agenda tbody th {
         display: block;
+    }
+
+    .agenda .cero,
+    .resumida td:nth-child(n + 3) {
+        display: none !important;
     }
 
     .agenda tr {
@@ -795,12 +942,13 @@ dialog p {
         border-bottom: 1px solid var(--borde);
     }
 
-    .agenda td {
+    .agenda td,
+    .agenda tbody th {
         padding: 4px 0;
         border: 0;
     }
 
-    .agenda td:first-child {
+    .agenda tbody th {
         font-size: 20px;
     }
 
@@ -824,6 +972,56 @@ dialog p {
         flex: 1;
         min-width: 124px;
         padding-inline: 10px;
+    }
+}
+
+@media (max-width: 380px) {
+    .secciones {
+        padding-inline: 2px;
+    }
+
+    .secciones > * {
+        letter-spacing: -0.02em;
+    }
+
+    /* La hora entera entra sin el dibujo del reloj; se toca igual */
+    .intervalo {
+        width: 100%;
+        gap: 6px;
+    }
+
+    .intervalo input {
+        min-width: 0;
+        padding-inline: 8px;
+        font-size: 18px;
+    }
+
+    .intervalo input::-webkit-calendar-picker-indicator {
+        display: none;
+    }
+
+    .intervalo .eliminar {
+        flex-basis: 100%;
+    }
+
+    .intervalo:has(.eliminar) {
+        flex-wrap: wrap;
+    }
+
+    .turno .quien {
+        flex-basis: 150px;
+    }
+
+    .turno .acciones > * {
+        padding-inline: 10px;
+    }
+
+    .servicio {
+        flex-wrap: wrap;
+    }
+
+    .servicio .opcion {
+        flex-basis: 100%;
     }
 }
 
@@ -855,7 +1053,7 @@ dialog p {
         height: 36px;
     }
 
-    header h1 {
+    .titulo {
         margin: 0 12px 12px;
     }
 
@@ -895,10 +1093,8 @@ dialog p {
         font-size: 18px;
     }
 
-    .turno .acciones {
+    .turno .acciones:not(.mas-acciones) {
         flex-basis: auto;
-        justify-content: flex-end;
-        max-width: 330px;
         margin-left: auto;
     }
 

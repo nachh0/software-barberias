@@ -20,6 +20,7 @@ router.get(
     '/disponibles', publicoODueno, turnosController.obtenerDisponibles
 );
 router.get('/calendario', publicoODueno, turnosController.obtenerCalendario);
+router.get('/evento', publicoODueno, turnosController.descargarEvento);
 router.post('/', limiteReservas, esPublico, turnosController.crearTurno);
 router.post('/panel', esDueno, turnosController.crearTurno);
 router.post(
@@ -30,6 +31,8 @@ router.post(
     turnosController.cancelarTurnoCliente
 );
 router.get('/', puedeVerAgenda, turnosController.listarTurnos);
+router.get('/cantidades', puedeVerAgenda, turnosController.contarTurnos);
 router.patch('/:id/estado', esDueno, turnosController.cambiarEstado);
+router.patch('/:id/aviso', esDueno, turnosController.anotarAviso);
 
 module.exports = router;

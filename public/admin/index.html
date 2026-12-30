@@ -5,10 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Turnos</title>
     <meta name="theme-color" content="#161616">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
+    <script src="/js/api.js" defer></script>
     <script src="/js/dinero.js" defer></script>
     <script src="/js/agenda.js" defer></script>
     <script src="/js/nuevo-turno.js" defer></script>
@@ -16,10 +19,14 @@
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
     <header>
         <img id="logo" class="logo" alt="" hidden>
         <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
-        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <div class="titulo">
+            <h1>Turnos</h1>
+            <p id="nombre-barberia"></p>
+        </div>
         <nav class="secciones" aria-label="Secciones">
             <a href="/admin/" aria-current="page">
                 <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
@@ -62,8 +69,8 @@
         </nav>
     </header>
 
-    <main>
-        <p id="mensaje" role="status"></p>
+    <main id="contenido" tabindex="-1">
+        <div id="mensaje" role="status"></div>
 
         <details class="panel" id="nuevo">
             <summary><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#agregar"/></svg> Nuevo turno</summary>
@@ -97,31 +104,55 @@
 
                 <label for="nuevo-nombre">Nombre y apellido</label>
                 <input type="text" id="nuevo-nombre" maxlength="80"
-                       autocomplete="off" required>
+                       autocomplete="off" list="clientes-conocidos" required>
+                <datalist id="clientes-conocidos"></datalist>
 
                 <label for="nuevo-telefono">Celular (opcional)</label>
                 <input type="tel" id="nuevo-telefono" autocomplete="off">
 
                 <button type="submit">Guardar turno</button>
             </form>
-            <p id="mensaje-nuevo" role="status"></p>
+            <div id="mensaje-nuevo" role="status"></div>
         </details>
 
         <a id="ir-pendientes" class="boton por-confirmar" href="#titulo-pendientes" hidden></a>
 
         <section class="panel">
-            <h2 id="titulo-dia">Agenda</h2>
-            <div id="tira" class="opciones de-dias tira" role="radiogroup" aria-label="Hoy y los próximos 7 días"></div>
+            <h2 id="titulo-dia" tabindex="-1">Agenda</h2>
+            <fieldset id="filtro" class="filtro" hidden>
+                <legend>Turnos de</legend>
+                <div id="filtro-barbero" class="opciones"></div>
+            </fieldset>
+            <div id="tira" class="opciones de-dias tira" role="radiogroup" aria-label="Hoy y los próximos 7 días">
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+                <div class="espera"></div>
+            </div>
             <label class="otro-dia" for="fecha">Otro día
                 <input type="date" id="fecha" required>
             </label>
             <h3 id="nombre-dia" class="nombre-dia"></h3>
-            <ul id="dia" class="lista de-turnos" aria-labelledby="nombre-dia"></ul>
+            <ul id="dia" class="lista de-turnos" aria-labelledby="nombre-dia">
+                <li class="espera"></li>
+                <li class="espera"></li>
+                <li class="espera"></li>
+            </ul>
+            <details id="pasados" class="plegado" hidden>
+                <summary><span id="titulo-pasados"></span></summary>
+                <ul id="lista-pasados" class="lista de-turnos" aria-labelledby="titulo-pasados"></ul>
+            </details>
         </section>
 
         <section class="panel">
-            <h2 id="titulo-pendientes">Por confirmar</h2>
-            <ul id="pendientes" class="lista de-turnos" aria-labelledby="titulo-pendientes"></ul>
+            <h2 id="titulo-pendientes" tabindex="-1">Por confirmar</h2>
+            <div id="pendientes">
+                <div class="espera"></div>
+            </div>
         </section>
     </main>
 
@@ -138,6 +169,7 @@
             <input type="number" id="cobro-propina" min="0" step="0.01"
                    inputmode="decimal" autocomplete="off">
 
+            <div id="mensaje-cobro" role="status"></div>
             <button type="submit">Completar turno</button>
             <button type="button" id="cerrar-cobro" class="secundario">Volver</button>
         </form>

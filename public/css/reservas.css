@@ -29,11 +29,6 @@ body {
     margin-inline: auto;
 }
 
-/* Queda en el medio aunque falte uno de los botones */
-#irCancelar {
-    margin-left: auto;
-}
-
 .marca {
     position: absolute;
     left: 50%;
@@ -78,6 +73,10 @@ body {
     font-size: 26px;
 }
 
+.angosto h2 {
+    margin-bottom: 10px;
+}
+
 .hoja > * + * {
     margin-top: 28px;
 }
@@ -113,10 +112,12 @@ body {
     pointer-events: none;
 }
 
-.espera {
-    min-height: 84px;
-    border-radius: var(--radio);
-    background: var(--celda);
+[aria-busy="true"]:has(.espera) {
+    opacity: 1;
+}
+
+.columna .error {
+    margin-bottom: 12px;
 }
 
 /* El botón queda siempre a mano al bajar */
@@ -140,9 +141,25 @@ body {
 }
 
 .angosto button[type="submit"],
-.angosto > .principal {
+.angosto > .principal,
+.angosto > .secundario {
     width: 100%;
     margin-top: 20px;
+}
+
+.angosto > .secundario {
+    margin-top: 12px;
+}
+
+/* Lo que falta después de reservar */
+.sigue {
+    display: flex;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.sigue strong {
+    white-space: nowrap;
 }
 
 /* Resumen del turno */
@@ -202,7 +219,7 @@ body {
     width: 30px;
     height: 30px;
     margin: 0 9px;
-    color: var(--acento);
+    color: var(--suave);
 }
 
 .renglon .precio {
@@ -262,6 +279,17 @@ body {
     width: 100%;
 }
 
+/* Alineado con el paso angosto que tiene arriba */
+[data-vista="paso"] #cancelarAbajo {
+    display: flex;
+    max-width: 520px;
+    margin: 12px auto 0;
+}
+
+.turnos .estado {
+    justify-self: start;
+}
+
 /* Ingreso y registro */
 .contenedor {
     max-width: 480px;
@@ -300,15 +328,21 @@ body {
     margin-top: 20px;
 }
 
-.enlace {
+.ayuda {
     margin-top: 28px;
 }
 
-@media (max-width: 360px) {
-    .de-dias .cara {
-        font-size: 16px;
-    }
+.enlace {
+    margin-top: 12px;
+}
 
+.enlace a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+@media (max-width: 360px) {
     .de-barberos,
     .de-horas {
         grid-template-columns: repeat(3, 1fr);
@@ -331,7 +365,7 @@ body {
         padding-inline: 0;
     }
 
-    #cancelarAbajo {
+    [data-vista=""] #cancelarAbajo {
         width: auto;
     }
 }

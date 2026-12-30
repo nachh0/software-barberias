@@ -47,6 +47,7 @@ function crearDia([numero, nombre]) {
     const intervalos = semana[numero];
     const dia = document.createElement('div');
     dia.className = 'dia';
+    dia.dataset.dia = numero;
 
     const opcion = document.createElement('label');
     const casilla = document.createElement('input');
@@ -69,7 +70,7 @@ function crearDia([numero, nombre]) {
         const fila = document.createElement('div');
         fila.className = 'intervalo';
         fila.append(
-            campoHora(nombre, intervalo, 0, 'desde'), 'a',
+            campoHora(nombre, intervalo, 0, 'desde'), nodo('span', '', 'a'),
             campoHora(nombre, intervalo, 1, 'hasta')
         );
 
@@ -117,12 +118,40 @@ selector.addEventListener('change', () => {
         return;
     }
 
-    mensaje.textContent = '';
+    avisar(mensaje, '');
     mostrarBarbero();
 });
 
+// Dice qué día está mal, lo marca y lo lleva a la vista
+function diaConError() {
+    for (const [numero, nombre] of DIAS) {
+        const orden = [...semana[numero]].sort(([a], [b]) => a.localeCompare(b));
+        const alReves = orden.some(([desde, hasta]) => desde >= hasta);
+        const pisados = orden.some(([desde], i) => i && desde < orden[i - 1][1]);
+        const fila = document.querySelector(`[data-dia="${numero}"]`);
+
+        if (!alReves && !pisados) {
+            fila.classList.remove('con-error');
+            continue;
+        }
+
+        fila.classList.add('con-error');
+        fila.scrollIntoView({ block: 'center' });
+        fila.querySelector('input[type="time"]').focus({ preventScroll: true });
+        return `${nombre}: ` + (alReves
+            ? 'el horario tiene que terminar después de empezar.'
+            : 'los horarios se superponen.');
+    }
+}
+
 formulario.addEventListener('submit', (evento) => {
     evento.preventDefault();
+
+    const error = diaConError();
+    if (error) {
+        avisar(mensaje, error, 'error');
+        return;
+    }
 
     const barberos = el('todos').checked
         ? [...selector.options].map((opcion) => Number(opcion.value))
@@ -159,11 +188,12 @@ async function iniciar() {
     const activos = todos.filter((barbero) => barbero.activo);
     horarios = guardados;
 
+    document.querySelector('.panel > .espera')?.remove();
     el('sin-barberos').hidden = activos.length > 0;
     formulario.hidden = activos.length === 0;
     if (activos.length === 0) return;
 
-    selector.append(...activos.map((barbero) => new Option(
+    selector.replaceChildren(...activos.map((barbero) => new Option(
         `${barbero.nombre} ${barbero.apellido}`.trim(), barbero.id
     )));
 
@@ -176,4 +206,4 @@ async function iniciar() {
     mostrarBarbero();
 }
 
-iniciar().catch((error) => { mensaje.textContent = error.message; });
+conReintento(mensaje, iniciar);

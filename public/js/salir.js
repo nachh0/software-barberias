@@ -6,7 +6,7 @@ document.getElementById('salir').addEventListener('click', async () => {
 
         location.href = '/login.html';
     } catch {
-        document.getElementById('mensaje').textContent =
-            'No se pudo cerrar la sesión. Probá de nuevo.';
+        avisar(document.getElementById('mensaje'),
+            'No se pudo cerrar la sesión. Probá de nuevo.', 'error');
     }
 });
