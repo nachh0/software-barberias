@@ -19,7 +19,10 @@ Oscuro, cálido y para tocar con el dedo. Se elige mirando: dibujos, iniciales, 
 - Balance: dorado para la barbería, azul para comisiones, rosa para gastos. Esos tres colores se distinguen con daltonismo; no sumar otros sin comprobarlo.
 - Los avisos se muestran con `avisar` (`public/js/comun.js`): verde si salió bien, rojo si falló, siempre con ícono. El error va junto a lo que falló; si puede servir probar de nuevo, lleva «Reintentar».
 - Mientras algo carga se ven bloques de espera (`.espera`), nunca una lista vacía.
-- Para cancelar un turno se pregunta con `confirmar`, no con la ventana del navegador, donde «Cancelar» se confunde.
+- Antes de cancelar, eliminar o reemplazar se pregunta con `confirmar`, no con la ventana del navegador, donde «Cancelar» se confunde.
+- Los bloques de espera miden lo mismo que lo que viene: la pantalla no salta al cargar.
+- Un botón se deshabilita con `ocupar`, `mientras` o `conAviso`, que después devuelven el foco. Lo que lee un lector de pantalla empieza con el texto que se ve.
+- El menú del panel está una sola vez, en `vistas/menu.html`.
 - En cada turno hay una sola acción principal; las demás van en «Más». Lo atendido se pliega.
 - En el celular las secciones van abajo; desde 1000px, al costado.
 - No inventar puntajes, reseñas ni fotos.

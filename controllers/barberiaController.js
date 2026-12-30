@@ -112,8 +112,8 @@ exports.obtenerBarberia = (req, res) => {
 
 // Lo que ve un cliente al entrar a reservar
 exports.obtenerPublica = (req, res) => {
-    const { nombre, slug, tiene_logo } = req.barberia;
-    res.json({ nombre, slug, tiene_logo });
+    const { nombre, slug, tiene_logo, logo_version } = req.barberia;
+    res.json({ nombre, slug, tiene_logo, logo_version });
 };
 
 exports.actualizarNombre = async (req, res) => {
@@ -141,7 +141,9 @@ exports.actualizarLogo = async (req, res) => {
     }
 
     await pool.query(
-        'UPDATE barberias SET logo = $1, logo_tipo = $2 WHERE id = $3',
+        `UPDATE barberias
+         SET logo = $1, logo_tipo = $2, logo_version = logo_version + 1
+         WHERE id = $3`,
         [req.body, tipo, req.barberia.id]
     );
     res.json({ mensaje: 'Logo guardado' });
@@ -149,7 +151,7 @@ exports.actualizarLogo = async (req, res) => {
 
 exports.obtenerLogo = async (req, res) => {
     const { rows: [barberia] } = await pool.query(
-        `SELECT logo, logo_tipo FROM barberias
+        `SELECT logo, logo_tipo, logo_version FROM barberias
          WHERE slug = $1 AND logo IS NOT NULL`,
         [req.params.slug]
     );
@@ -158,7 +160,9 @@ exports.obtenerLogo = async (req, res) => {
         return res.status(404).json({ error: 'La barbería no tiene logo' });
     }
 
-    res.set('Cache-Control', 'no-cache');
+    // El link lleva la versión: mientras sea la actual, no se vuelve a bajar
+    res.set('Cache-Control', req.query.v === String(barberia.logo_version)
+        ? 'public, max-age=31536000, immutable' : 'no-cache');
     res.set('X-Content-Type-Options', 'nosniff');
     res.type(barberia.logo_tipo).send(barberia.logo);
 };

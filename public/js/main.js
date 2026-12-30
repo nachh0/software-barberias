@@ -109,8 +109,10 @@ formulario.addEventListener('submit', (evento) => {
     });
 });
 
-function eliminar(cliente, boton) {
-    if (!confirm(`¿Eliminar a ${nombreCompleto(cliente)}?`)) return;
+async function eliminar(cliente, boton) {
+    if (!await confirmar(`¿Eliminar a ${nombreCompleto(cliente)}?`,
+        'No se puede deshacer.', 'Sí, eliminar', 'No, lo mantengo',
+        { dibujo: 'eliminar' })) return;
 
     conAviso(boton, mensaje, async () => {
         const datos = await consultar(`/api/clientes/${cliente.id}`, 'DELETE');

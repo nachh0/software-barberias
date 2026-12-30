@@ -185,6 +185,7 @@ function mostrarPendientes(todos) {
     // La agenda va primero; el aviso lleva a los que esperan confirmación
     const aviso = el('ir-pendientes');
     if (!aviso) return;
+    el('espera-pendientes')?.remove();
     aviso.hidden = turnos.length === 0;
     aviso.replaceChildren(icono('reloj'), turnos.length === 1
         ? '1 turno por confirmar' : `${turnos.length} turnos por confirmar`);
@@ -367,6 +368,7 @@ async function actualizar() {
 }
 
 function mostrarFiltro() {
+    el('espera-filtro')?.remove();
     // Con un solo barbero no hay nada que elegir
     el('filtro').hidden = barberosActivos.length < 2;
     if (!barberosActivos.some((b) => String(b.id) === filtro)) filtro = '';

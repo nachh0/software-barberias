@@ -116,11 +116,34 @@ alEnviar('form-clave', 'mensaje-clave', () => consultar(
     '/api/barberia/renovar', 'POST', { clave: el('clave').value }
 ));
 
+// El logo se ve en un círculo de 124px; 400 alcanza para cualquier pantalla
+const LADO_LOGO = 400;
+
+async function achicarLogo(archivo) {
+    // Si el navegador no puede leerlo, decide el servidor
+    const imagen = await createImageBitmap(archivo).catch(() => null);
+    if (!imagen) return archivo;
+
+    const escala = Math.min(1, LADO_LOGO / Math.max(imagen.width, imagen.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(imagen.width * escala));
+    lienzo.height = Math.max(1, Math.round(imagen.height * escala));
+    const dibujo = lienzo.getContext('2d');
+    dibujo.imageSmoothingQuality = 'high';
+    dibujo.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+
+    // Donde no hay WebP, el navegador entrega PNG
+    const chico = await new Promise((listo) =>
+        lienzo.toBlob(listo, 'image/webp', 0.9));
+    return chico && chico.size < archivo.size ? chico : archivo;
+}
+
 alEnviar('form-barberia', 'mensaje', async () => {
-    const logo = el('logo-nuevo').files[0];
+    const elegido = el('logo-nuevo').files[0];
     const nombre = el('nombre').value;
 
-    if (logo) {
+    if (elegido) {
+        const logo = await achicarLogo(elegido);
         await pedir('/api/barberia/logo', {
             method: 'PUT', headers: { 'Content-Type': logo.type }, body: logo
         });

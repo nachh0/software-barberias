@@ -27,46 +27,7 @@
             <h1>Turnos</h1>
             <p id="nombre-barberia"></p>
         </div>
-        <nav class="secciones" aria-label="Secciones">
-            <a href="/admin/" aria-current="page">
-                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
-                Turnos
-            </a>
-            <a href="/">
-                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#clientes"/></svg>
-                Clientes
-            </a>
-            <a href="/admin/barberos.html">
-                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#barberos"/></svg>
-                Barberos
-            </a>
-            <a href="/admin/balance.html">
-                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#balance"/></svg>
-                Balance
-            </a>
-            <button type="button" id="mas" aria-expanded="false" aria-controls="mas-secciones">
-                <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#mas"/></svg>
-                Más
-            </button>
-            <div id="mas-secciones">
-                <a href="/admin/servicios.html">
-                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg>
-                    Servicios
-                </a>
-                <a href="/admin/horarios.html">
-                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#reloj"/></svg>
-                    Horarios
-                </a>
-                <a href="/admin/barberia.html">
-                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#local"/></svg>
-                    Mi barbería
-                </a>
-                <button type="button" id="salir">
-                    <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#salir"/></svg>
-                    Cerrar sesión
-                </button>
-            </div>
-        </nav>
+        <!-- menu -->
     </header>
 
     <main id="contenido" tabindex="-1">
@@ -115,10 +76,12 @@
             <div id="mensaje-nuevo" role="status"></div>
         </details>
 
+        <div id="espera-pendientes" class="espera"></div>
         <a id="ir-pendientes" class="boton por-confirmar" href="#titulo-pendientes" hidden></a>
 
         <section class="panel">
             <h2 id="titulo-dia" tabindex="-1">Agenda</h2>
+            <div id="espera-filtro" class="espera"></div>
             <fieldset id="filtro" class="filtro" hidden>
                 <legend>Turnos de</legend>
                 <div id="filtro-barbero" class="opciones"></div>

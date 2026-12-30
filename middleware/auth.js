@@ -3,6 +3,7 @@ const pool = require('../config/db');
 async function buscarBarberia(columna, valor) {
     const { rows } = await pool.query(
         `SELECT id, nombre, slug, logo IS NOT NULL AS tiene_logo,
+                logo_version,
                 activa_hasta, activa_hasta > now() AS activa
          FROM barberias WHERE ${columna} = $1`,
         [valor]

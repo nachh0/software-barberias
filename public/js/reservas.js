@@ -150,7 +150,7 @@ function mostrarDias() {
         return {
             valor: dia.fecha,
             cara: caraDia(dia.fecha, calendario[0].fecha),
-            etiqueta: partesDia(dia.fecha).largo + estado,
+            etiqueta: nombrarDia(dia.fecha, calendario[0].fecha) + estado,
             bloqueada: !tieneLugar(dia)
         };
     }), turno.fecha, (fecha) => {
@@ -322,23 +322,24 @@ function mostrarTurno(reservado, telefono) {
         : nodo("span", "estado pendiente", icono("reloj"),
             "Falta que la barbería lo confirme"));
     cancelar.type = "button";
-    cancelar.setAttribute("aria-label", `Cancelar el turno del ${cuando}`);
+    cancelar.setAttribute("aria-label", `Cancelar este turno: ${cuando}`);
 
     cancelar.addEventListener("click", async () => {
         if (!await confirmar("¿Cancelar tu turno?",
             `${reservado.servicio} con ${reservado.barbero}, ${cuando}.`,
             "Sí, cancelar turno", "No, lo mantengo")) return;
 
-        cancelar.disabled = true;
+        const liberar = ocupar(cancelar, mensajeCancelar);
 
         try {
             await enviar("/cancelar", { telefono, turno_id: reservado.id });
             fila.remove();
             mostrarMensajeCancelar(`Cancelaste tu turno del ${cuando}.`, "exito");
         } catch (error) {
-            cancelar.disabled = false;
             mostrarMensajeCancelar(error.message, "error");
         }
+
+        liberar();
 
         mensajeCancelar.scrollIntoView({ block: "center" });
     });
@@ -364,7 +365,10 @@ formCancelar.addEventListener("submit", async (evento) => {
 
         turnos.forEach((reservado) => mostrarTurno(reservado, telefono));
 
-        if (turnos.length === 0) {
+        if (turnos.length > 0) {
+            mostrarMensajeCancelar(turnos.length === 1
+                ? "Encontramos 1 turno." : `Encontramos ${turnos.length} turnos.`);
+        } else {
             mostrarMensajeCancelar(
                 "No hay turnos próximos con ese número. " +
                 "Revisá que sea el celular con el que reservaste.", "error"
@@ -457,7 +461,7 @@ async function iniciar() {
 
     if (datos.tiene_logo) {
         const logo = document.createElement("img");
-        logo.src = `/api/barberia/logo/${datos.slug}`;
+        logo.src = urlLogo(datos);
         logo.alt = "";
         el("marca").replaceChildren(logo);
     }

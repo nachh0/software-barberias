@@ -24,6 +24,11 @@
     --rojo-fondo: #43211e;
     --verde: #86dba3;
     --verde-fondo: #1c3626;
+    --sobre-verde: #10271a;
+    --ambar-fondo: #3d3118;
+    --ambar-activo: #4b3d20;
+    --apagado: #98917f;
+    --borde-apagado: #302f2d;
     --radio: 16px;
 }
 
@@ -324,7 +329,7 @@ legend {
 }
 
 .estado.pendiente {
-    background: #3d3118;
+    background: var(--ambar-fondo);
     color: var(--acento-activo);
 }
 
@@ -375,7 +380,7 @@ dialog p {
 }
 
 .de-servicios .espera {
-    min-height: 148px;
+    min-height: 172px;
 }
 
 .de-barberos .espera {
@@ -434,7 +439,8 @@ dialog p {
         color 0.18s ease-out;
 }
 
-.opciones label:hover input:enabled + .cara {
+/* Lo ya elegido conserva su color al pasar el mouse o después de tocarlo */
+.opciones label:hover input:enabled:not(:checked) + .cara {
     background: var(--celda-activa);
 }
 
@@ -449,8 +455,8 @@ dialog p {
 
 .opciones input:disabled + .cara {
     background: transparent;
-    border-color: #302f2d;
-    color: #98917f;
+    border-color: var(--borde-apagado);
+    color: var(--apagado);
     text-decoration: line-through;
 }
 

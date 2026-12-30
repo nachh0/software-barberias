@@ -33,14 +33,14 @@ function listaVacia(lista, dibujo, texto) {
 
 // Ejecuta la tarea con el botón deshabilitado y muestra cómo salió
 async function conAviso(boton, aviso, tarea) {
-    boton.disabled = true;
+    const liberar = ocupar(boton, aviso);
 
     try {
         avisar(aviso, await tarea(), 'exito');
     } catch (error) {
         avisar(aviso, error.message, 'error');
     } finally {
-        boton.disabled = false;
+        liberar();
     }
 }
 

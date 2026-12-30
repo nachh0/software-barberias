@@ -112,10 +112,17 @@ function mostrarBarbero() {
     mostrarSemana();
 }
 
-selector.addEventListener('change', () => {
-    if (hayCambios && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) {
+selector.addEventListener('change', async () => {
+    const pedido = selector.value;
+
+    if (hayCambios) {
+        // Mientras se pregunta, el nombre y los horarios son del mismo barbero
         selector.value = elegido;
-        return;
+        if (!await confirmar('¿Descartar los cambios?',
+            'Cambiaste horarios de este barbero y no los guardaste.',
+            'Sí, descartar', 'No, seguir editando',
+            { dibujo: 'eliminar' })) return;
+        selector.value = pedido;
     }
 
     avisar(mensaje, '');
@@ -144,7 +151,7 @@ function diaConError() {
     }
 }
 
-formulario.addEventListener('submit', (evento) => {
+formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
 
     const error = diaConError();
@@ -157,8 +164,11 @@ formulario.addEventListener('submit', (evento) => {
         ? [...selector.options].map((opcion) => Number(opcion.value))
         : [Number(elegido)];
 
-    if (barberos.length > 1 && !confirm(
-        `Se reemplaza el horario de ${barberos.length} barberos. ¿Continuar?`
+    if (barberos.length > 1 && !await confirmar(
+        `¿Reemplazar el horario de ${barberos.length} barberos?`,
+        'Todos los barberos activos quedan con este mismo horario.',
+        'Sí, reemplazar', 'No, volver',
+        { dibujo: 'confirmar', clase: 'destacado' }
     )) {
         return;
     }
@@ -188,7 +198,7 @@ async function iniciar() {
     const activos = todos.filter((barbero) => barbero.activo);
     horarios = guardados;
 
-    document.querySelector('.panel > .espera')?.remove();
+    el('espera-semana')?.remove();
     el('sin-barberos').hidden = activos.length > 0;
     formulario.hidden = activos.length === 0;
     if (activos.length === 0) return;
