@@ -1,17 +1,9 @@
-// Feriados y vacaciones, en la pantalla de horarios. Usa api.js
+// Feriados y vacaciones, en la pantalla de horarios. Usa selector.js,
+// comun.js y api.js
 const formCierre = el('form-cierre');
 const desdeCierre = el('cierre-desde');
 const hastaCierre = el('cierre-hasta');
 const mensajeCierre = el('mensaje-cierre');
-
-function hoyLocal() {
-    const hoy = new Date();
-    return [
-        hoy.getFullYear(),
-        String(hoy.getMonth() + 1).padStart(2, '0'),
-        String(hoy.getDate()).padStart(2, '0')
-    ].join('-');
-}
 
 // El mediodía evita que la zona horaria corra el día
 const escribirDia = (dia) => new Date(`${dia}T12:00`).toLocaleDateString(
@@ -70,8 +62,11 @@ function crearCierre(cierre) {
     if (cierre.turnos.length > 0) fila.append(turnosReservados(cierre.turnos));
 
     const abrir = crearBoton('Volver a abrir',
-        `Volver a abrir ${escribirDias(cierre)}, ${quien}`, () => {
-            if (!confirm(`¿Volver a abrir ${escribirDias(cierre)}?`)) return;
+        `Volver a abrir ${escribirDias(cierre)}, ${quien}`, async () => {
+            if (!await confirmar('¿Volver a abrir?',
+                `${escribirDias(cierre)}. Se van a poder reservar turnos.`,
+                'Sí, volver a abrir', 'No, sigue cerrado',
+                { dibujo: 'deshacer', clase: 'destacado' })) return;
 
             conAviso(abrir, mensajeCierre, async () => {
                 const datos = await consultar(
@@ -119,7 +114,7 @@ formCierre.addEventListener('submit', (evento) => {
 });
 
 async function iniciarCierres() {
-    desdeCierre.min = hastaCierre.min = hoyLocal();
+    desdeCierre.min = hastaCierre.min = fechaLocal(new Date());
 
     const [barberos] = await Promise.all([
         consultar('/api/barberos'), mostrarCierres()

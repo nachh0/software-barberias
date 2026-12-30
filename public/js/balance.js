@@ -121,14 +121,14 @@ function mostrarColumnas(dias, mes) {
     return figura;
 }
 
-// En el celular cada renglón se apila, y ahí el navegador deja de tratarla como
+// Con los renglones apilados el navegador deja de tratarla como
 // tabla: los roles la conservan para un lector de pantalla
 function mostrarTabla(primera, columnas, filas, nombre) {
     const conRol = (elemento, rol) => {
         elemento.setAttribute('role', rol);
         return elemento;
     };
-    const tabla = conRol(crear('table', '', 'agenda cifras'), 'table');
+    const tabla = conRol(crear('table', '', 'cifras'), 'table');
     const cabeza = conRol(tabla.createTHead(), 'rowgroup');
     const titulos = conRol(cabeza.insertRow(), 'row');
     titulos.append(...[primera, ...columnas.map(([titulo]) => titulo)]
@@ -159,10 +159,29 @@ function mostrarTabla(primera, columnas, filas, nombre) {
 
     const contenedor = crear('div', '', 'tabla-contenedor');
     contenedor.append(tabla);
+    apilarSiNoEntra(contenedor, tabla);
     return contenedor;
 }
 
-// En el celular la tabla muestra solo la primera columna hasta pedir el resto
+// En el celular siempre se apila; en pantallas más anchas, solo si las columnas
+// no entran. Depende de los montos, por eso se mide
+const ANCHO_CELULAR = 500;
+
+function apilarSiNoEntra(contenedor, tabla) {
+    // Se mira el ancho de un renglón vacío: apilar cambia el alto del contenedor
+    const regla = crear('div');
+    contenedor.prepend(regla);
+
+    new ResizeObserver(() => {
+        const ancho = regla.clientWidth;
+        if (ancho === 0) return;
+        tabla.classList.remove('apilada');
+        tabla.classList.toggle('apilada',
+            ancho <= ANCHO_CELULAR || tabla.offsetWidth > ancho);
+    }).observe(regla);
+}
+
+// Apilada, la tabla muestra solo la primera columna hasta pedir el resto
 function conDesglose(contenedor) {
     const tabla = contenedor.querySelector('table');
     const boton = crear('button', 'Ver el detalle', 'secundario ver-detalle');
@@ -316,11 +335,11 @@ mostrarOpciones(el('periodo'), 'periodo', [
 });
 
 async function eliminar(movimiento, boton) {
-    if (!confirm(`¿Eliminar ${descripcion(movimiento)}? No se puede deshacer.`)) {
-        return;
-    }
+    if (!await confirmar(`¿Eliminar este ${movimiento.tipo}?`,
+        `${descripcion(movimiento)}. No se puede deshacer.`,
+        'Sí, eliminar', 'No, lo mantengo', { dibujo: 'eliminar' })) return;
 
-    boton.disabled = true;
+    const liberar = ocupar(boton, el('mensaje'));
     let error;
 
     try {
@@ -330,10 +349,10 @@ async function eliminar(movimiento, boton) {
     }
 
     await Promise.all([cargarDia(), cargarMes()]);
-    boton.disabled = false;
     avisar(el('mensaje'),
         error ? error.message : `Se eliminó: ${descripcion(movimiento)}.`,
         error ? 'error' : 'exito');
+    liberar();
 }
 
 const tipoElegido = () => valorElegido(el('form-movimiento'), 'tipo');

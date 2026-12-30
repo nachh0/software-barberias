@@ -737,7 +737,15 @@ test('nombre y logo de la barbería', async () => {
     await pedir('PUT', '/api/barberia', { cookie, datos: { nombre: 'Nueva' } });
     assert.deepEqual(
         (await pedir('GET', `/api/barberia/publica?barberia=${slug}`)).datos,
-        { nombre: 'Nueva', slug, tiene_logo: true });
+        { nombre: 'Nueva', slug, tiene_logo: true, logo_version: 1 });
+
+    const cache = async (version) => (await fetch(
+        `${base}/api/barberia/logo/${slug}?v=${version}`
+    )).headers.get('cache-control');
+    assert.match(await cache(1), /immutable/);
+    assert.equal((await subir(PNG)).estado, 200);
+    assert.equal(await cache(1), 'no-cache');
+    assert.match(await cache(2), /immutable/);
 });
 
 test('el cliente cancela con su celular', async () => {

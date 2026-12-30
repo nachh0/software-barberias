@@ -186,13 +186,13 @@ main > * {
 }
 
 .por-confirmar {
-    background: #3d3118;
+    background: var(--ambar-fondo);
     color: var(--acento-activo);
     font-size: 20px;
 }
 
 .por-confirmar:hover {
-    background: #4b3d20;
+    background: var(--ambar-activo);
 }
 
 #titulo-pendientes {
@@ -439,8 +439,37 @@ summary .cuenta {
     border-top: 0;
 }
 
-.lista .espera + .espera {
+/* Los bloques de espera ocupan lo mismo que lo que viene, para que la pantalla
+   no salte al cargar */
+.lista .espera + .espera,
+#espera-semana .espera + .espera {
     margin-top: 10px;
+}
+
+.lista .espera {
+    min-height: 130px;
+}
+
+#espera-semana .espera {
+    min-height: 144px;
+}
+
+.tira .espera {
+    min-height: 116px;
+}
+
+#espera-pendientes {
+    min-height: 51px;
+}
+
+#espera-filtro {
+    min-height: 86px;
+    margin-bottom: 20px;
+}
+
+#nombre-barberia:empty::before,
+.nombre-dia:empty::before {
+    content: "\a0";
 }
 
 #balance-dia,
@@ -689,7 +718,7 @@ table .eliminar:hover {
     margin-bottom: 16px;
     padding: 16px;
     border-radius: 14px;
-    background: #3d3118;
+    background: var(--ambar-fondo);
 }
 
 .aviso ul {
@@ -861,7 +890,68 @@ tbody th {
 }
 
 .ver-detalle {
+    display: none;
     margin-top: 14px;
+}
+
+.cifras th:not(:first-child),
+.cifras td:not(:first-child) {
+    text-align: right;
+}
+
+/* Cuando la tabla no entra a lo ancho, cada renglón se apila. Lo decide
+   apilarSiNoEntra, en balance.js */
+.apilada thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.apilada,
+.apilada tbody,
+.apilada tr,
+.apilada td,
+.apilada tbody th {
+    display: block;
+}
+
+.apilada .cero,
+.apilada.resumida td:nth-child(n + 3) {
+    display: none !important;
+}
+
+.apilada tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--borde);
+}
+
+.apilada td,
+.apilada tbody th {
+    padding: 4px 0;
+    border: 0;
+}
+
+.apilada tbody th {
+    font-size: 20px;
+    text-align: left;
+}
+
+.apilada td[data-titulo] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.apilada td[data-titulo]::before {
+    content: attr(data-titulo);
+    color: var(--suave);
+}
+
+.apilada ~ .ver-detalle {
+    display: inline-flex;
 }
 
 .link-reservas {
@@ -881,21 +971,11 @@ tbody th {
 }
 
 @media (min-width: 701px) {
-    .cifras th:not(:first-child),
-    .cifras td:not(:first-child) {
-        text-align: right;
-    }
-
     .tira > * {
         flex-basis: 0;
     }
-
-    .ver-detalle {
-        display: none;
-    }
 }
 
-/* En el celular cada renglón de una tabla se apila */
 @media (max-width: 700px) {
     main {
         padding-inline: 12px;
@@ -916,52 +996,6 @@ tbody th {
 
     .ficha .acciones {
         flex-basis: 100%;
-    }
-
-    .agenda thead {
-        position: absolute;
-        clip-path: inset(50%);
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-    }
-
-    .agenda tr,
-    .agenda td,
-    .agenda tbody th {
-        display: block;
-    }
-
-    .agenda .cero,
-    .resumida td:nth-child(n + 3) {
-        display: none !important;
-    }
-
-    .agenda tr {
-        padding: 14px 0;
-        border-bottom: 1px solid var(--borde);
-    }
-
-    .agenda td,
-    .agenda tbody th {
-        padding: 4px 0;
-        border: 0;
-    }
-
-    .agenda tbody th {
-        font-size: 20px;
-    }
-
-    .cifras td[data-titulo] {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-    }
-
-    .cifras td[data-titulo]::before {
-        content: attr(data-titulo);
-        color: var(--suave);
     }
 
     .dia {

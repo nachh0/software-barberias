@@ -68,6 +68,10 @@ function caraDia(fecha, hoy) {
     ];
 }
 
+// Lo que lee un lector de pantalla. Empieza como lo que se ve
+const nombrarDia = (fecha, hoy) =>
+    (fecha === hoy ? "Hoy, " : "") + partesDia(fecha).largo;
+
 function mesesDe(fechas) {
     return [...new Set(fechas.map((fecha) => partesDia(fecha).mes))].join(" y ");
 }
@@ -120,7 +124,7 @@ function mostrarTira(contenedor, campo, turnos) {
     mostrarOpciones(contenedor, `${campo.id}-tira`, dias.map((fecha) => {
         const cantidad = turnos?.[fecha] || 0;
         const cara = caraDia(fecha, dias[0]);
-        let etiqueta = partesDia(fecha).largo;
+        let etiqueta = nombrarDia(fecha, dias[0]);
 
         if (turnos) {
             cara.push(nodo("span", cantidad ? "cuenta" : "cuenta vacia",

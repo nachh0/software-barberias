@@ -163,12 +163,13 @@ async function cargarAccesos() {
 
 const actualizar = () => Promise.all([cargarLista(), cargarAccesos()]);
 
-function cambiarActivo(barbero, activo, boton) {
+async function cambiarActivo(barbero, activo, boton) {
     const nombre = nombreCompleto(barbero);
 
-    if (!activo && !confirm(
-        `¿Desactivar a ${nombre}? Deja de recibir reservas y no puede ` +
-        'entrar. Sus turnos ya reservados siguen en la agenda.'
+    if (!activo && !await confirmar(`¿Desactivar a ${nombre}?`,
+        'Deja de recibir reservas y no puede entrar. Sus turnos ya ' +
+            'reservados siguen en la agenda.',
+        'Sí, desactivar', 'No, sigue activo', { dibujo: 'activar' }
     )) {
         return;
     }

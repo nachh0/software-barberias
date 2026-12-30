@@ -31,6 +31,9 @@ async function pedir(url, opciones) {
     return datos;
 }
 
+const urlLogo = ({ slug, logo_version: version }) =>
+    `/api/barberia/logo/${slug}?v=${version}`;
+
 const DIBUJOS_AVISO = { exito: 'confirmar', error: 'alerta' };
 
 // Muestra un aviso con su color y su dibujo. `extra` son links o botones
@@ -68,26 +71,46 @@ async function conReintento(destino, tarea, alReintentar) {
     }
 }
 
-// Deshabilita el botón y dice qué está haciendo mientras dura la tarea
+// Deshabilita el botón mientras dura una tarea. Un botón deshabilitado pierde el
+// foco: lo que devuelve se llama al terminar y lo deja donde estaba. Si el botón
+// ya no está, va al aviso
+function ocupar(boton, aviso) {
+    const conFoco = document.activeElement === boton;
+    boton.disabled = true;
+
+    return () => {
+        boton.disabled = false;
+        if (!conFoco || document.activeElement !== document.body) return;
+
+        const destino = boton.checkVisibility() ? boton : aviso;
+        if (!destino) return;
+        if (destino === aviso) aviso.tabIndex = -1;
+        destino.focus({ preventScroll: true });
+    };
+}
+
+// Además dice en el botón qué está haciendo
 async function mientras(boton, texto, tarea) {
     const contenido = [...boton.childNodes];
-    boton.disabled = true;
+    const liberar = ocupar(boton);
     boton.replaceChildren(texto);
 
     try {
         return await tarea();
     } finally {
         boton.replaceChildren(...contenido);
-        boton.disabled = false;
+        liberar();
     }
 }
 
 // Pregunta antes de algo que no se puede deshacer. En la ventana del
 // navegador, "Cancelar" se confunde con cancelar el turno
-function confirmar(pregunta, detalle, si, no) {
+function confirmar(
+    pregunta, detalle, si, no, { dibujo = 'cancelar', clase = 'eliminar' } = {}
+) {
     const ventana = nodo('dialog', '');
     const titulo = nodo('h2', '', pregunta);
-    const aceptar = nodo('button', 'eliminar', icono('cancelar'), si);
+    const aceptar = nodo('button', clase, icono(dibujo), si);
     const volver = nodo('button', 'secundario', no);
 
     titulo.id = 'titulo-confirmar';

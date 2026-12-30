@@ -54,8 +54,10 @@ async function cargar() {
     }
 }
 
-function eliminar(servicio, boton) {
-    if (!confirm(`¿Eliminar el servicio ${servicio.nombre}?`)) return;
+async function eliminar(servicio, boton) {
+    if (!await confirmar(`¿Eliminar el servicio ${servicio.nombre}?`,
+        'No se puede deshacer.', 'Sí, eliminar', 'No, lo mantengo',
+        { dibujo: 'eliminar' })) return;
 
     conAviso(boton, mensaje, async () => {
         const datos = await consultar(`/api/servicios/${servicio.id}`, 'DELETE');

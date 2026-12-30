@@ -20,7 +20,7 @@ async function cargarEncabezado() {
     logo.hidden = !barberia.tiene_logo;
     document.getElementById('sin-logo').hidden = barberia.tiene_logo;
     if (barberia.tiene_logo) {
-        logo.src = `/api/barberia/logo/${barberia.slug}?v=${Date.now()}`;
+        logo.src = urlLogo(barberia);
     }
 
     return barberia;

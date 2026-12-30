@@ -49,6 +49,9 @@ app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), {
     maxAge: '365d', immutable: true
 }));
 
+// Páginas del panel, con su menú
+app.use(require('./routes/paginas'));
+
 // Servir los archivos de la interfaz
 app.use(express.static(path.join(__dirname, 'public')));
 
