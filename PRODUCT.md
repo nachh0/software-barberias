@@ -34,7 +34,7 @@ Stack existente: Node con Express 5, PostgreSQL (Neon) y HTML, CSS y JavaScript 
 
 Estado al 2026-12-29:
 
-- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; agenda del dueño para confirmar, completar y cancelar turnos, con el día elegido y los próximos 7 días; carga de turnos por el dueño, para quien llama o llega al local; confirmación y recordatorio del turno por WhatsApp, con el mensaje ya escrito, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero; caja del dueño con balance diario y mensual, medio de pago, propinas, gastos, y adelantos y pagos a barberos; cierre de días por feriados, para toda la barbería, o por vacaciones de un barbero.
+- **Con código:** gestión de clientes, servicios, barberos (con los servicios que realiza cada uno) y horario semanal; inicio de sesión del dueño; reserva pública de turnos con disponibilidad; cancelación por el cliente con su celular; archivo para agregar el turno al calendario del celular; agenda del dueño para confirmar, completar y cancelar turnos, con el día elegido y los próximos 7 días; carga de turnos por el dueño, para quien llama o llega al local; confirmación y recordatorio del turno por WhatsApp, con el mensaje ya escrito, que el dueño envía con un toque; acceso de cada barbero para ver solo sus turnos; comisión por barbero; caja del dueño con balance diario y mensual, medio de pago, propinas, gastos, y adelantos y pagos a barberos; cierre de días por feriados, para toda la barbería, o por vacaciones de un barbero.
 - **Varias barberías:** cada una con sus datos separados, nombre, logo, link de reservas y código QR para imprimir. Se crea y se renueva con una clave mensual que genera quien administra el sistema.
 
 Reglas del producto:
@@ -54,8 +54,9 @@ Reglas del producto:
 - Al vencer la clave mensual se bloquean el panel, la agenda de los barberos y las reservas. Los datos se conservan.
 - El turno que carga el dueño queda confirmado, puede no tener celular y no cuenta para el límite de 3 por número. Usa los mismos horarios libres que la reserva pública, más la media hora en curso.
 - Los días se cierran enteros. En ellos nadie puede reservar, tampoco el dueño desde el panel. Los turnos que ya estaban reservados siguen en pie: el dueño los ve junto al cierre y decide si los cancela.
-- El recordatorio se ofrece en los turnos confirmados que todavía no empezaron. Incluye el link para cancelar. En la computadora los mensajes se abren en WhatsApp Web y en el celular, en la aplicación. No hay envíos automáticos ni se usa la API de WhatsApp.
+- El recordatorio se ofrece en los turnos confirmados que todavía no empezaron. Incluye el link para cancelar. El panel anota cuándo se abrió cada mensaje; si se envió, no se puede saber. Confirmar un turno no abre WhatsApp solo: el mensaje queda como un toque aparte. Al cancelar uno que no empezó, se ofrece avisarle al cliente. En la computadora los mensajes se abren en WhatsApp Web y en el celular, en la aplicación. No hay envíos automáticos ni se usa la API de WhatsApp.
 - El cliente reserva desde hoy y hasta 7 días adelante; el servidor rechaza fechas posteriores. El dueño puede cargar turnos para cualquier día.
+- El turno que pide un cliente queda por confirmar, y la pantalla final y «Cancelar turno» se lo dicen.
 - El cliente ve tachados los días sin lugar y los horarios ocupados.
 - El cliente cancela sin cuenta desde el link de reservas: pone su celular, ve sus próximos turnos y elige cuál cancelar, hasta la hora de inicio.
 

@@ -1,27 +1,25 @@
-// Usa selector.js y, en el panel del dueño, dinero.js
-const mensaje = document.getElementById('mensaje');
-const fecha = document.getElementById('fecha');
-const tira = document.getElementById('tira');
-const cobro = document.getElementById('cobro');
+// Usa selector.js, comun.js, api.js y, en el panel del dueño, dinero.js
+const mensaje = el('mensaje');
+const fecha = el('fecha');
+const tira = el('tira');
+const cobro = el('cobro');
 const soloLectura = 'soloLectura' in document.body.dataset;
 const mostrado = {};
+const abiertos = new Set(); // turnos con "Más" desplegado
+let pendientes = [];
+const diasAbiertos = {}; // de los turnos por confirmar
+let turnosDelDia = [];
+let cantidades = [];
+let barberosActivos = [];
 let turnoACobrar;
+let falloAlActualizar = false;
 
-const ACCIONES = {
-    pendiente: [['Confirmar', 'confirmado'], ['Cancelar', 'cancelado']],
-    confirmado: [['Completar', 'completado'], ['Cancelar', 'cancelado']],
-    completado: [['Deshacer', 'confirmado']]
-};
+// El dueño que también corta puede ver solo lo suyo. Queda elegido en ese
+// celular o computadora
+const FILTRO = 'agenda-barbero';
+let filtro = '';
 
-async function consultar(url, opciones) {
-    const respuesta = await fetch(url, opciones);
-
-    if (respuesta.status === 401) location.href = '/login.html';
-
-    const datos = await respuesta.json();
-    if (!respuesta.ok) throw new Error(datos.error);
-    return datos;
-}
+const esDelFiltro = (turno) => !filtro || turno.barbero_id === Number(filtro);
 
 // En la computadora va directo a WhatsApp Web; wa.me abre la aplicación en
 // el celular, pero en la computadora muestra antes una página intermedia
@@ -41,8 +39,38 @@ function enlaceWhatsapp(turno, texto, url) {
     enlace.className = 'boton whatsapp';
     enlace.append(...contenidoBoton(texto));
     enlace.setAttribute(
-        'aria-label', `${texto} por WhatsApp a ${turno.cliente}, ${turno.hora}`
+        'aria-label', `${texto} por WhatsApp: ${turno.cliente}, ${turno.hora}`
     );
+    return enlace;
+}
+
+// Al abrir el mensaje queda anotado cuándo: si llegó a enviarse no se sabe
+function enlaceAviso(turno, aviso) {
+    const [texto, hecho, url, abierto] = aviso === 'confirmacion'
+        ? ['Enviar confirmación', 'Confirmación abierta', turno.whatsapp,
+            turno.confirmacion_abierta]
+        : ['Enviar recordatorio', 'Recordatorio abierto', turno.recordatorio,
+            turno.recordatorio_abierto];
+    const enlace = enlaceWhatsapp(turno, texto, url);
+
+    if (abierto) {
+        const [dia, hora] = abierto.split(' ');
+        const cuando = dia === fechaLocal(new Date())
+            ? hora : `el ${nombreDia(dia, { day: 'numeric', month: 'numeric' })}`;
+        enlace.replaceChildren(icono('completado'), `${hecho} ${cuando}`);
+        enlace.setAttribute('aria-label',
+            `${hecho} ${cuando}. Volver a abrir el mensaje para ` +
+            `${turno.cliente}, ${turno.hora}`);
+    }
+
+    enlace.addEventListener('click', async () => {
+        try {
+            await consultar(`/api/turnos/${turno.id}/aviso`, 'PATCH', { aviso });
+            await cargar();
+        } catch {
+            // El mensaje se abrió igual; solo falta la marca
+        }
+    });
     return enlace;
 }
 
@@ -51,37 +79,126 @@ function nombreDia(dia, formato) {
     return new Date(`${dia}T12:00`).toLocaleDateString('es-AR', formato);
 }
 
-function mostrar(idLista, turnos, vacio, conFecha) {
-    // Sin cambios no se redibuja: así no se pierde el foco al actualizar
-    const contenido = JSON.stringify([fecha.value, turnos]);
-    if (mostrado[idLista] === contenido) return;
-    mostrado[idLista] = contenido;
+const diaLargo = (dia) =>
+    nombreDia(dia, { weekday: 'long', day: 'numeric', month: 'long' });
 
-    const lista = document.getElementById(idLista);
+// Sin cambios no se redibuja: así no se pierde el foco al actualizar
+function cambio(zona, ...contenido) {
+    const nuevo = JSON.stringify(contenido);
+    if (mostrado[zona] === nuevo) return false;
+    mostrado[zona] = nuevo;
+    return true;
+}
 
-    if (turnos.length === 0) {
-        lista.replaceChildren(
-            nodo('li', 'vacio', icono('completado'), vacio)
-        );
-        return;
+const yaPaso = (turno) => ['completado', 'cancelado'].includes(turno.estado);
+
+// Lo que falta atender queda a la vista. Lo atendido se pliega, y en el día de
+// hoy una marca separa lo que ya tendría que haber empezado
+function mostrarDia(turnos) {
+    const ahora = new Date();
+    const hoy = fecha.value === fechaLocal(ahora);
+    const hora = ahora.toTimeString().slice(0, 5);
+    const siguiente = turnos.find((t) => !yaPaso(t) && t.hora > hora)?.id;
+
+    if (!cambio('dia', fecha.value, filtro, turnos, hoy && siguiente)) return;
+
+    const pasados = turnos.filter(yaPaso);
+    const faltan = turnos.filter((turno) => !yaPaso(turno));
+    const filas = faltan.map((turno) => crearTurno(turno));
+
+    if (hoy && faltan.length > 0) {
+        const lugar = faltan.findIndex((turno) => turno.id === siguiente);
+        filas.splice(lugar === -1 ? filas.length : lugar, 0,
+            nodo('li', 'ahora', icono('reloj'), 'Ahora'));
     }
 
-    lista.replaceChildren(
-        ...turnos.map((turno) => crearTurno(turno, conFecha))
-    );
+    if (turnos.length === 0) {
+        const vacio = nodo('li', 'vacio', icono('turnos'),
+            nodo('span', '', 'No hay turnos para este día.'));
+
+        if (!soloLectura && fecha.value >= fechaLocal(ahora)) {
+            const cargarUno = nodo('button', '', icono('agregar'),
+                'Cargar un turno');
+            cargarUno.type = 'button';
+            cargarUno.addEventListener('click', () => abrirNuevo(fecha.value));
+            vacio.append(cargarUno);
+        }
+        filas.push(vacio);
+    } else if (faltan.length === 0) {
+        filas.push(nodo('li', 'vacio', icono('completado'),
+            hoy ? 'No queda nadie por atender hoy.'
+                : 'No queda nadie por atender.'));
+    }
+    el('dia').replaceChildren(...filas);
+
+    const atendidos = pasados.filter((t) => t.estado === 'completado').length;
+    const cancelados = pasados.length - atendidos;
+    el('pasados').hidden = pasados.length === 0;
+    // En un día ya terminado es lo único que hay para ver
+    if (mostrado.pasados !== fecha.value) {
+        el('pasados').open = !hoy && faltan.length === 0;
+        mostrado.pasados = fecha.value;
+    }
+    el('titulo-pasados').textContent = [
+        atendidos && `Ya atendidos (${atendidos})`,
+        cancelados && `Cancelados (${cancelados})`
+    ].filter(Boolean).join(', ');
+    el('lista-pasados').replaceChildren(
+        ...pasados.map((turno) => crearTurno(turno)));
+}
+
+// Los próximos por confirmar, separados por día
+function mostrarPendientes(todos) {
+    const turnos = todos.filter(esDelFiltro);
+    const otros = todos.length - turnos.length;
+
+    if (!cambio('pendientes', turnos, otros)) return;
+
+    const dias = [...new Set(turnos.map((turno) => turno.fecha))];
+    const partes = dias.map((dia, i) => {
+        const delDia = turnos.filter((turno) => turno.fecha === dia);
+        const grupo = nodo('details', 'plegado',
+            nodo('summary', '',
+                nodo('span', 'nombre-dia', diaLargo(dia)),
+                nodo('span', 'cuenta', String(delDia.length))),
+            nodo('ul', 'lista de-turnos',
+                ...delDia.map((turno) => crearTurno(turno, true))));
+
+        // El primer día va abierto; los demás quedan como los dejó el dueño
+        grupo.open = diasAbiertos[dia] ?? i === 0;
+        grupo.addEventListener('toggle', () => {
+            diasAbiertos[dia] = grupo.open;
+        });
+        return grupo;
+    });
+
+    if (turnos.length === 0) {
+        partes.push(nodo('p', 'vacio', icono('completado'),
+            'No hay turnos por confirmar.'));
+    }
+    if (otros > 0) {
+        partes.push(nodo('p', 'nota', otros === 1
+            ? 'Hay 1 más, de otro barbero.' : `Hay ${otros} más, de otros barberos.`));
+    }
+    el('pendientes').replaceChildren(...partes);
+
+    // La agenda va primero; el aviso lleva a los que esperan confirmación
+    const aviso = el('ir-pendientes');
+    if (!aviso) return;
+    aviso.hidden = turnos.length === 0;
+    aviso.replaceChildren(icono('reloj'), turnos.length === 1
+        ? '1 turno por confirmar' : `${turnos.length} turnos por confirmar`);
 }
 
 // Los 8 días a la vista, cada uno con su cantidad de turnos
-function mostrarDias(turnos) {
-    const cantidades = {};
-    for (const turno of turnos) {
-        cantidades[turno.fecha] = (cantidades[turno.fecha] || 0) + 1;
+function mostrarDias() {
+    const porDia = {};
+    for (const dia of cantidades.filter(esDelFiltro)) {
+        porDia[dia.fecha] = (porDia[dia.fecha] || 0) + dia.cantidad;
     }
 
-    const contenido = JSON.stringify([proximosDias(), cantidades]);
-    if (mostrado.tira === contenido) return;
-    mostrado.tira = contenido;
-    mostrarTira(tira, fecha, cantidades);
+    if (cambio('tira', proximosDias(), porDia)) mostrarTira(tira, fecha, porDia);
+    marcarTira(tira, fecha);
 }
 
 const DIBUJOS_ESTADO = {
@@ -89,82 +206,9 @@ const DIBUJOS_ESTADO = {
     completado: 'completado', cancelado: 'cancelar'
 };
 
-function crearTurno(turno, conFecha) {
-    const hoy = fechaLocal(new Date());
-    const { semana, numero } = partesDia(turno.fecha);
-    const cuando = nodo('div', 'cuando',
-        nodo('strong', 'hora', turno.hora));
-    const cliente = nodo('div', 'quien', nodo('strong', 'nombre', turno.cliente));
-    const detalle = nodo('div', 'detalle',
-        nodo('span', 'dato', iconoServicio(turno.servicio), turno.servicio),
-        nodo('span', 'dato', icono('persona'), turno.barbero));
-
-    if (conFecha) {
-        cuando.prepend(nodo('span', 'fecha',
-            turno.fecha === hoy ? 'Hoy' : `${semana} ${numero}`));
-    }
-
-    if (turno.telefono) {
-        const telefono = nodo('a', 'dato', icono('telefono'), turno.telefono);
-        telefono.href = `tel:${turno.telefono}`;
-        detalle.append(telefono);
-    }
-
-    const estado = nodo('span', `estado ${turno.estado}`,
-        icono(DIBUJOS_ESTADO[turno.estado]), turno.estado);
-    cliente.append(estado, detalle);
-
-    const fila = nodo('li', 'turno', cuando, cliente);
-    if (soloLectura) return fila;
-
-    if (turno.estado === 'completado') {
-        detalle.append(...detalleCobro(turno).map(
-            ([dibujo, texto]) => nodo('span', 'dato', icono(dibujo), texto)
-        ));
-    }
-
-    const acciones = nodo('div', 'acciones');
-
-    if (turno.estado === 'confirmado' && turno.whatsapp) {
-        acciones.append(
-            enlaceWhatsapp(turno, 'Enviar confirmación', turno.whatsapp)
-        );
-    }
-
-    if (turno.estado === 'confirmado' && turno.recordatorio) {
-        acciones.append(
-            enlaceWhatsapp(turno, 'Enviar recordatorio', turno.recordatorio)
-        );
-    }
-
-    for (const [texto, estadoNuevo] of ACCIONES[turno.estado] || []) {
-        // Un turno de otro día todavía no se atendió
-        if (estadoNuevo === 'completado' && turno.fecha > hoy) continue;
-
-        const boton = nodo('button', '', ...contenidoBoton(texto));
-        boton.type = 'button';
-        boton.setAttribute(
-            'aria-label', `${texto} turno de ${turno.cliente}, ${turno.hora}`
-        );
-        if (estadoNuevo === 'cancelado') boton.className = 'eliminar';
-        if (['Confirmar', 'Completar'].includes(texto)) {
-            boton.className = 'destacado';
-        }
-        boton.onclick = () => estadoNuevo === 'completado'
-            ? abrirCobro(turno) : cambiarEstado(turno, estadoNuevo, boton);
-        acciones.append(boton);
-    }
-
-    if (acciones.childElementCount > 0) fila.append(acciones);
-    return fila;
-}
-
-// La agenda va primero; el aviso lleva a los que esperan confirmación
-function avisarPendientes(cantidad) {
-    const aviso = document.getElementById('ir-pendientes');
-    aviso.hidden = cantidad === 0;
-    aviso.replaceChildren(icono('reloj'), cantidad === 1
-        ? '1 turno por confirmar' : `${cantidad} turnos por confirmar`);
+function crearEstado(estado) {
+    return nodo('span', `estado ${estado}`, icono(DIBUJOS_ESTADO[estado]),
+        estado[0].toUpperCase() + estado.slice(1));
 }
 
 function detalleCobro({ medio_pago: medio, propina }) {
@@ -175,100 +219,277 @@ function detalleCobro({ medio_pago: medio, propina }) {
     ].filter(Boolean);
 }
 
+// Solo el nombre del barbero, salvo que haya dos iguales
+function nombreCorto({ barbero, barbero_id: id }) {
+    const nombre = barberosActivos.find((b) => b.id === id)?.nombre;
+    const iguales = barberosActivos.filter((b) => b.nombre === nombre);
+    return iguales.length === 1 ? nombre : barbero;
+}
+
+// A la vista van los datos y la acción principal; el resto, en "Más"
+function crearTurno(turno, porConfirmar = false) {
+    const hoy = fechaLocal(new Date());
+    const detalle = nodo('div', 'detalle', nodo('span', 'dato',
+        iconoServicio(turno.servicio),
+        // El barbero ya sabe que son suyos
+        soloLectura ? turno.servicio
+            : `${turno.servicio} con ${nombreCorto(turno)}`));
+    const fila = nodo('li', 'turno',
+        nodo('strong', 'hora', turno.hora),
+        nodo('div', 'quien', nodo('strong', 'nombre', turno.cliente), detalle,
+            // En esa lista el título ya dice que falta confirmarlos
+            ...(porConfirmar ? [] : [crearEstado(turno.estado)])));
+    fila.dataset.turno = turno.id;
+
+    if (soloLectura) {
+        if (turno.telefono && !yaPaso(turno)) {
+            const telefono = nodo('a', 'dato', icono('telefono'), turno.telefono);
+            telefono.href = `tel:${turno.telefono}`;
+            detalle.append(telefono);
+        }
+        return fila;
+    }
+
+    const mas = [];
+    if (turno.telefono) {
+        const telefono = nodo('a', 'boton', icono('telefono'), turno.telefono);
+        telefono.href = `tel:${turno.telefono}`;
+        telefono.setAttribute('aria-label',
+            `Llamar a ${turno.cliente}, ${turno.telefono}`);
+        mas.push(telefono);
+    }
+
+    const boton = (texto, clase, accion) => crearBoton(texto,
+        `${texto}: ${turno.cliente}, ${turno.hora}`,
+        (evento) => accion(evento.currentTarget), clase);
+    const cambiar = (estado) => (quien) => cambiarEstado(turno, estado, quien);
+    const principales = [];
+
+    if (turno.estado === 'completado') {
+        detalle.append(...detalleCobro(turno).map(
+            ([dibujo, texto]) => nodo('span', 'dato', icono(dibujo), texto)
+        ));
+        principales.push(boton('Deshacer', '', cambiar('confirmado')));
+    }
+
+    if (turno.estado === 'pendiente') {
+        principales.push(boton('Confirmar', 'destacado', cambiar('confirmado')));
+    }
+
+    if (turno.estado === 'confirmado') {
+        // Un turno de otro día todavía no se atendió
+        if (turno.fecha <= hoy) {
+            principales.push(
+                boton('Completar', 'destacado', () => abrirCobro(turno)));
+        }
+        if (turno.whatsapp) mas.push(enlaceAviso(turno, 'confirmacion'));
+        if (turno.recordatorio) mas.push(enlaceAviso(turno, 'recordatorio'));
+    }
+
+    if (!yaPaso(turno)) {
+        mas.push(boton('Cancelar turno', 'eliminar', cambiar('cancelado')));
+    }
+
+    if (yaPaso(turno)) {
+        if (principales.length) fila.append(nodo('div', 'acciones', ...principales));
+        return fila;
+    }
+
+    const lista = nodo('div', 'acciones mas-acciones', ...mas);
+    const abrir = nodo('button', 'ver-mas', icono('mas'), 'Más');
+    const mostrar = (abierto) => {
+        lista.hidden = !abierto;
+        abrir.setAttribute('aria-expanded', abierto);
+        abiertos[abierto ? 'add' : 'delete'](turno.id);
+    };
+    lista.id = `mas-${turno.id}`;
+    abrir.type = 'button';
+    abrir.setAttribute('aria-controls', lista.id);
+    abrir.setAttribute('aria-label',
+        `Más opciones del turno de ${turno.cliente}, ${turno.hora}`);
+    abrir.addEventListener('click', () => mostrar(lista.hidden));
+    mostrar(abiertos.has(turno.id));
+
+    fila.append(nodo('div', 'acciones', ...principales, abrir), lista);
+    return fila;
+}
+
 // Al completar se pregunta cómo pagó y si dejó propina
 function abrirCobro(turno) {
     turnoACobrar = turno;
-    document.getElementById('form-cobro').reset();
-    document.getElementById('detalle-cobro').textContent =
+    el('form-cobro').reset();
+    avisar(el('mensaje-cobro'), '');
+    el('detalle-cobro').textContent =
         `${turno.cliente}, ${turno.hora}. ${turno.servicio} con ` +
         `${turno.barbero}: ${pesos.format(turno.precio)}.`;
     cobro.showModal();
+}
+
+function mostrarTodo() {
+    mostrarDias();
+    mostrarPendientes(pendientes);
+    el('nombre-dia').textContent = diaLargo(fecha.value);
+    mostrarDia(turnosDelDia.filter(esDelFiltro));
 }
 
 async function cargar() {
     const dia = fecha.value;
     const dias = proximosDias();
 
+    const [porConfirmar, delDia, porDia] = await Promise.all([
+        consultar('/api/turnos'),
+        dia ? consultar(`/api/turnos?fecha=${dia}`) : [],
+        consultar(`/api/turnos/cantidades?desde=${dias[0]}&hasta=${dias.at(-1)}`)
+    ]);
+
+    // Sin fecha, porque se borró el campo, queda a la vista el día anterior.
+    // Si cambió el día mientras cargaba, manda la carga más nueva
+    if (!dia || dia !== fecha.value) return;
+
+    pendientes = porConfirmar;
+    turnosDelDia = delDia;
+    cantidades = porDia;
+    mostrarTodo();
+
+    // La conexión volvió: el aviso de que se había cortado ya no va
+    if (falloAlActualizar) avisar(mensaje, '');
+    falloAlActualizar = false;
+}
+
+// Vuelve a cargar sin tapar lo que ya está en pantalla si falla
+async function actualizar() {
     try {
-        const [pendientes, delDia, proximos] = await Promise.all([
-            consultar('/api/turnos'),
-            dia ? consultar(`/api/turnos?fecha=${dia}`) : [],
-            consultar(`/api/turnos?desde=${dias[0]}&hasta=${dias.at(-1)}`)
-        ]);
-
-        // Sin fecha, porque se borró el campo, queda a la vista el día anterior
-        if (!dia) return;
-
-        // Si cambió el día mientras cargaba, manda la carga más nueva
-        if (dia !== fecha.value) return;
-
-        avisarPendientes(pendientes.length);
-        mostrar('pendientes', pendientes, 'No hay turnos por confirmar.', true);
-        mostrar('dia', delDia, 'No hay turnos para este día.', false);
-        mostrarDias(proximos);
-        marcarTira(tira, fecha);
-        document.getElementById('nombre-dia').textContent = nombreDia(
-            dia, { weekday: 'long', day: 'numeric', month: 'long' }
-        );
+        await cargar();
     } catch (error) {
-        mensaje.textContent = error.message;
+        falloAlActualizar = true;
+        avisar(mensaje, error.message, 'error');
     }
 }
 
-// Abre WhatsApp con el mensaje escrito; el enlace queda por si se bloquea
-function avisar(turno) {
-    if (!turno.whatsapp) {
-        mensaje.append('El celular no sirve para WhatsApp: avisale por teléfono.');
-        return;
-    }
+function mostrarFiltro() {
+    // Con un solo barbero no hay nada que elegir
+    el('filtro').hidden = barberosActivos.length < 2;
+    if (!barberosActivos.some((b) => String(b.id) === filtro)) filtro = '';
 
-    mensaje.append(enlaceWhatsapp(turno, 'Enviar confirmación', turno.whatsapp));
-    window.open(urlWhatsapp(turno.whatsapp), '_blank', 'noopener');
+    mostrarOpciones(el('filtro-barbero'), 'filtro-barbero', [
+        { valor: '', cara: ['Todos'] },
+        ...barberosActivos.map((b) => ({
+            valor: b.id, cara: [b.nombre], etiqueta: `${b.nombre} ${b.apellido}`
+        }))
+    ], filtro, (elegido) => {
+        filtro = elegido;
+        localStorage.setItem(FILTRO, filtro);
+        mostrarTodo();
+    });
 }
 
-async function cambiarEstado(turno, estado, boton, datosCobro) {
+// Al redibujar se pierde el botón que se tocó: el foco pasa a la acción
+// principal de ese turno, si sigue en la lista, o a la del que ocupa su lugar
+function recordarLugar(boton) {
+    const fila = boton.closest('[data-turno]');
+    const zona = fila?.closest('.panel');
+    if (!zona) return () => {};
+
+    const filas = () => [...zona.querySelectorAll('[data-turno]')];
+    const lugar = filas().indexOf(fila);
+
+    return () => {
+        if (document.activeElement !== document.body) return;
+
+        const ahora = filas().filter((otra) => otra.checkVisibility());
+        const misma = ahora.find((f) => f.dataset.turno === fila.dataset.turno);
+        const destino = misma || ahora[Math.min(lugar, ahora.length - 1)];
+        (destino?.querySelector('button') || zona.querySelector('h2'))
+            .focus({ preventScroll: Boolean(destino) });
+    };
+}
+
+async function cambiarEstado(turno, estado, boton) {
     const deshacer = turno.estado === 'completado';
 
-    if (
-        estado === 'cancelado' &&
-        !confirm(`¿Cancelar el turno de ${turno.cliente}? No se puede deshacer.`)
-    ) {
+    if (estado === 'cancelado' && !await confirmar(
+        '¿Cancelar el turno?',
+        `${turno.cliente}, ${diaLargo(turno.fecha)} a las ${turno.hora}. ` +
+            'No se puede deshacer.',
+        'Sí, cancelar turno', 'No, lo mantengo'
+    )) {
         return;
     }
 
+    const volver = recordarLugar(boton);
     boton.disabled = true;
 
     try {
-        const datos = await consultar(`/api/turnos/${turno.id}/estado`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ estado, deshacer, ...datosCobro })
-        });
-        mensaje.textContent = deshacer
-            ? `El turno de ${turno.cliente}, ${turno.hora}, volvió a ` +
-                'confirmado y ya no suma en el balance.'
-            : `${datos.mensaje}: ${turno.cliente}, ${turno.hora}. `;
-
-        if (estado === 'confirmado' && !deshacer) avisar(turno);
+        const datos = await consultar(
+            `/api/turnos/${turno.id}/estado`, 'PATCH', { estado, deshacer });
+        avisarCambio(turno, estado, deshacer, datos.mensaje);
+        await actualizar();
     } catch (error) {
-        mensaje.textContent = error.message;
+        avisar(mensaje, error.message, 'error');
+        // Si otro lo cambió, la agenda estaba vieja
+        if (!error.reintentable) await cargar().catch(() => {});
     }
 
-    await cargar();
     boton.disabled = false;
+    volver();
+}
+
+function avisarCambio(turno, estado, deshacer, hecho) {
+    if (deshacer) {
+        avisar(mensaje, `El turno de ${turno.cliente}, ${turno.hora}, volvió ` +
+            'a confirmado y ya no suma en el balance.', 'exito');
+        return;
+    }
+
+    const texto = `${hecho}: ${turno.cliente}, ${turno.hora}.`;
+
+    if (estado === 'confirmado') {
+        avisar(mensaje, turno.whatsapp ? texto
+            : `${texto} No tiene un celular para WhatsApp: avisale por teléfono.`,
+        'exito',
+        ...(turno.whatsapp ? [enlaceAviso(turno, 'confirmacion')] : []));
+        return;
+    }
+
+    // Uno que ya pasó se cancela porque no vino: no hay qué avisar
+    const falta = estado === 'cancelado' &&
+        `${turno.fecha} ${turno.hora}` > ahoraLocal();
+    avisar(mensaje, falta ? `${texto} El cliente todavía no lo sabe.` : texto,
+        'exito', ...(falta && turno.cancelacion
+            ? [enlaceWhatsapp(turno, 'Avisar al cliente', turno.cancelacion)] : []));
+}
+
+function ahoraLocal() {
+    const ahora = new Date();
+    return `${fechaLocal(ahora)} ${ahora.toTimeString().slice(0, 5)}`;
 }
 
 if (cobro) {
-    const propina = document.getElementById('cobro-propina');
-    mostrarMedios(document.getElementById('cobro-medio'), 'medio');
+    mostrarMedios(el('cobro-medio'), 'medio');
 
-    document.getElementById('cerrar-cobro').onclick = () => cobro.close();
-    document.getElementById('form-cobro').addEventListener('submit', (evento) => {
+    el('cerrar-cobro').onclick = () => cobro.close();
+    // La ventana se cierra cuando se guardó: si falla, no se pierde lo cargado
+    el('form-cobro').addEventListener('submit', async (evento) => {
         evento.preventDefault();
-        cobro.close();
-        cambiarEstado(turnoACobrar, 'completado', evento.submitter, {
-            medio_pago: valorElegido(evento.target, 'medio'), propina: Number(propina.value)
-        });
+        const turno = turnoACobrar;
+        const fila = document.querySelector(`#dia [data-turno="${turno.id}"]`);
+        const volver = fila ? recordarLugar(fila) : () => {};
+
+        try {
+            avisar(el('mensaje-cobro'), '');
+            const datos = await mientras(evento.submitter, 'Guardando…', () =>
+                consultar(`/api/turnos/${turno.id}/estado`, 'PATCH', {
+                    estado: 'completado',
+                    medio_pago: valorElegido(evento.target, 'medio'),
+                    propina: Number(el('cobro-propina').value)
+                }));
+            cobro.close();
+            avisarCambio(turno, 'completado', false, datos.mensaje);
+            await actualizar();
+            volver();
+        } catch (error) {
+            avisar(el('mensaje-cobro'), error.message, 'error');
+        }
     });
 }
 
@@ -277,17 +498,28 @@ fecha.value = new URLSearchParams(location.search).get('fecha');
 fecha.value ||= fechaLocal(new Date());
 
 fecha.addEventListener('change', () => {
-    mensaje.textContent = '';
-    cargar();
+    avisar(mensaje, '');
+    actualizar();
 });
 
-cargar();
+conReintento(mensaje, async () => {
+    // Si falla y después anda la actualización de cada minuto, saca el aviso
+    falloAlActualizar = true;
+
+    if (!soloLectura) {
+        filtro = localStorage.getItem(FILTRO) || '';
+        barberosActivos = (await consultar('/api/barberos'))
+            .filter((barbero) => barbero.activo);
+        mostrarFiltro();
+    }
+    await cargar();
+});
 
 // Traer reservas nuevas cada minuto, solo con la pantalla a la vista
 setInterval(() => {
-    if (!document.hidden) cargar();
+    if (!document.hidden) actualizar();
 }, 60 * 1000);
 
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) cargar();
+    if (!document.hidden) actualizar();
 });

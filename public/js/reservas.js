@@ -1,4 +1,4 @@
-// Usa selector.js
+// Usa selector.js y comun.js
 const el = (id) => document.getElementById(id);
 
 const formulario = el("formReserva");
@@ -14,6 +14,7 @@ const pesos = new Intl.NumberFormat("es-AR", {
 });
 
 let nombreBarberia = "";
+let cargando = true;
 let barberos = [];
 let servicios = [];
 let calendario = []; // 8 días: { fecha, horarios: [{ hora, libre }] }
@@ -23,31 +24,34 @@ let ultimoTurno = null;
 // Lo que va eligiendo el cliente
 const turno = { barbero: null, servicio: null, fecha: "", hora: "" };
 
-function mostrarMensaje(texto, tipo = "") {
-    mensaje.textContent = texto;
-    mensaje.className = tipo;
-}
+// Al recargar la página, o volver de otra aplicación, no se pierde lo elegido.
+// Se borra solo al cerrar la pestaña
+const GUARDADO = `reserva-${slug}`;
 
-async function consultar(url, opciones = {}) {
-    let respuesta;
-
+function guardarElegido() {
     try {
-        respuesta = await fetch(url, opciones);
+        sessionStorage.setItem(GUARDADO, JSON.stringify({
+            barbero: turno.barbero?.id, servicio: turno.servicio?.id,
+            fecha: turno.fecha, hora: turno.hora,
+            nombre: el("nombre").value, telefono: el("telefono").value
+        }));
     } catch {
-        throw new Error("No hay conexión. Revisá internet y probá de nuevo.");
+        // Sin espacio o en modo privado se reserva igual
     }
-
-    const datos = await respuesta.json();
-
-    if (!respuesta.ok) {
-        throw new Error(datos.error || "Error al consultar el servidor");
-    }
-
-    return datos;
 }
+
+function leerElegido() {
+    try {
+        return JSON.parse(sessionStorage.getItem(GUARDADO)) || {};
+    } catch {
+        return {};
+    }
+}
+
+const mostrarMensaje = (texto, tipo) => avisar(mensaje, texto, tipo);
 
 function enviar(accion, datos) {
-    return consultar(`/api/turnos${accion}?${enBarberia}`, {
+    return pedir(`/api/turnos${accion}?${enBarberia}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datos)
@@ -65,6 +69,7 @@ function mostrarBarberos() {
         turno.barbero = barberos.find((b) => b.id === Number(id));
         mostrarMensaje("");
         mostrarServicios();
+        guardarElegido();
         cargarCalendario();
     });
 }
@@ -85,11 +90,13 @@ function mostrarServicios() {
         valor: s.id,
         cara: [
             iconoServicio(s.nombre), s.nombre,
+            nodo("span", "duracion", `${s.duracion} min`),
             nodo("span", "precio", pesos.format(s.precio))
         ]
     })), turno.servicio.id, (id) => {
         turno.servicio = servicios.find((s) => s.id === Number(id));
         mostrarMensaje("");
+        guardarElegido();
         cargarCalendario();
     });
 }
@@ -102,7 +109,7 @@ async function cargarCalendario() {
     zonas.forEach((zona) => zona.setAttribute("aria-busy", "true"));
 
     try {
-        const datos = await consultar(
+        const datos = await pedir(
             `/api/turnos/calendario?${enBarberia}` +
             `&barbero_id=${turno.barbero.id}&servicio_id=${turno.servicio.id}`
         );
@@ -111,6 +118,7 @@ async function cargarCalendario() {
         if (pedido !== pedidoCalendario) return;
 
         calendario = datos;
+        avisar(el("errorCalendario"), "");
         mostrarDias();
     } catch (error) {
         if (pedido !== pedidoCalendario) return;
@@ -118,7 +126,9 @@ async function cargarCalendario() {
         // Sin esto quedarían a la vista los horarios de otro barbero
         calendario = [];
         mostrarDias();
-        mostrarMensaje(error.message, "error");
+
+        // En el lugar de los días, para que se vea y se pueda reintentar
+        avisarFallo(el("errorCalendario"), error, cargarCalendario);
     }
 
     zonas.forEach((zona) => zona.removeAttribute("aria-busy"));
@@ -146,6 +156,7 @@ function mostrarDias() {
     }), turno.fecha, (fecha) => {
         turno.fecha = fecha;
         mostrarHorarios();
+        guardarElegido();
     });
 
     mostrarHorarios();
@@ -167,6 +178,7 @@ function mostrarHorarios() {
     })), turno.hora, (hora) => {
         turno.hora = hora;
         el("faltaHorario").hidden = true;
+        guardarElegido();
     });
 
     el("faltaHorario").hidden = true;
@@ -174,7 +186,14 @@ function mostrarHorarios() {
     el("sinHorarios").hidden = horarios.length > 0 || calendario.length === 0;
     el("sinHorarios").textContent =
         `${turno.barbero.nombre} no tiene lugar en estos días. ` +
-        "Probá con otro barbero.";
+        (barberos.length > 1 ? "Probá con otro barbero o volvé" : "Volvé") +
+        " a mirar mañana: cada día se abre uno más.";
+
+    el("horarios").closest("fieldset").hidden = calendario.length === 0;
+
+    // Sin ningún horario libre no hay cómo seguir
+    formulario.querySelector(".pie button").disabled =
+        !calendario.some(tieneLugar);
 }
 
 // La validación propia lleva a la vista lo que falta elegir
@@ -197,13 +216,17 @@ formulario.addEventListener("submit", (evento) => {
 
 // Paso 2: nombre y celular
 
-function mostrarBoleta(destino, { fecha, hora, barbero, servicio, precio }) {
+function mostrarBoleta(
+    destino, { fecha, hora, barbero, servicio, duracion, precio }
+) {
     destino.replaceChildren(
         nodo("div", "cuando",
             nodo("span", "dia", partesDia(fecha).largo),
             nodo("span", "hora", hora)),
         nodo("div", "renglon", avatar(barbero), barbero),
-        nodo("div", "renglon", iconoServicio(servicio), servicio,
+        nodo("div", "renglon", iconoServicio(servicio),
+            nodo("span", "", servicio, ...(duracion === undefined ? []
+                : [nodo("span", "duracion", `${duracion} min`)])),
             ...(precio === undefined ? []
                 : [nodo("span", "precio", pesos.format(precio))]))
     );
@@ -214,39 +237,66 @@ const datosTurno = () => ({
     hora: turno.hora,
     barbero: `${turno.barbero.nombre} ${turno.barbero.apellido}`.trim(),
     servicio: turno.servicio.nombre,
+    duracion: turno.servicio.duracion,
     precio: turno.servicio.precio
 });
+
+// El error va debajo del campo, que es donde se corrige
+function celularValido(campo) {
+    const cifras = campo.value.replace(/\D/g, "").length;
+    const valido = cifras >= 8 && cifras <= 15;
+
+    el(`${campo.id}Error`).hidden = valido;
+    campo.setAttribute("aria-invalid", !valido);
+    if (!valido) campo.focus();
+    return valido;
+}
+
+for (const campo of [el("telefono"), el("telefonoCancelar")]) {
+    campo.addEventListener("input", () => {
+        el(`${campo.id}Error`).hidden = true;
+        campo.removeAttribute("aria-invalid");
+    });
+}
+
+formDatos.addEventListener("input", guardarElegido);
 
 formDatos.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
+    if (!celularValido(el("telefono"))) return;
+
     const boton = formDatos.querySelector("button");
     const elegido = datosTurno();
-    boton.disabled = true;
+    const pedido = {
+        nombre: el("nombre").value.trim(),
+        telefono: el("telefono").value.trim(),
+        barbero_id: turno.barbero.id,
+        servicio_id: turno.servicio.id,
+        fecha: turno.fecha,
+        horario: turno.hora
+    };
     mostrarMensaje("");
 
     try {
-        await enviar("", {
-            nombre: el("nombre").value.trim(),
-            telefono: el("telefono").value.trim(),
-            barbero_id: turno.barbero.id,
-            servicio_id: turno.servicio.id,
-            fecha: turno.fecha,
-            horario: turno.hora
-        });
+        await mientras(boton, "Reservando…", () => enviar("", pedido));
 
-        ultimoTurno = elegido;
+        ultimoTurno = { ...elegido, telefono: pedido.telefono };
+        el("agregarCalendario").href = `/api/turnos/evento?${enBarberia}&` +
+            new URLSearchParams({
+                barbero_id: pedido.barbero_id, servicio_id: pedido.servicio_id,
+                fecha: pedido.fecha, horario: pedido.horario
+            });
         turno.hora = "";
+        guardarElegido();
         // Reemplaza el paso: con "atrás" no se vuelve a mandar lo mismo
         location.replace("#listo");
     } catch (error) {
         // Si alguien ganó el horario, se vuelve a elegir con los datos al día
-        await cargarCalendario();
+        if (error.estado === 409) await cargarCalendario();
         if (!turno.hora) await irA("");
         mostrarMensaje(error.message, "error");
         mensaje.scrollIntoView({ block: "center" });
-    } finally {
-        boton.disabled = false;
     }
 });
 
@@ -257,10 +307,8 @@ const formCancelar = el("formCancelar");
 const misTurnos = el("misTurnos");
 const mensajeCancelar = el("mensajeCancelar");
 
-function mostrarMensajeCancelar(texto, tipo = "") {
-    mensajeCancelar.textContent = texto;
-    mensajeCancelar.className = tipo;
-}
+const mostrarMensajeCancelar = (texto, tipo) =>
+    avisar(mensajeCancelar, texto, tipo);
 
 function mostrarTurno(reservado, telefono) {
     const cuando = `${partesDia(reservado.fecha).largo} a las ${reservado.hora}`;
@@ -269,11 +317,17 @@ function mostrarTurno(reservado, telefono) {
         "Cancelar este turno");
 
     mostrarBoleta(fila, reservado);
+    fila.append(reservado.estado === "confirmado"
+        ? nodo("span", "estado confirmado", icono("confirmar"), "Confirmado")
+        : nodo("span", "estado pendiente", icono("reloj"),
+            "Falta que la barbería lo confirme"));
     cancelar.type = "button";
     cancelar.setAttribute("aria-label", `Cancelar el turno del ${cuando}`);
 
     cancelar.addEventListener("click", async () => {
-        if (!confirm(`¿Cancelar tu turno del ${cuando}?`)) return;
+        if (!await confirmar("¿Cancelar tu turno?",
+            `${reservado.servicio} con ${reservado.barbero}, ${cuando}.`,
+            "Sí, cancelar turno", "No, lo mantengo")) return;
 
         cancelar.disabled = true;
 
@@ -296,15 +350,17 @@ function mostrarTurno(reservado, telefono) {
 formCancelar.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
+    if (!celularValido(el("telefonoCancelar"))) return;
+
     const telefono = el("telefonoCancelar").value.trim();
     const buscar = formCancelar.querySelector("button");
 
-    buscar.disabled = true;
     misTurnos.replaceChildren();
     mostrarMensajeCancelar("");
 
     try {
-        const turnos = await enviar("/buscar", { telefono });
+        const turnos = await mientras(buscar, "Buscando…",
+            () => enviar("/buscar", { telefono }));
 
         turnos.forEach((reservado) => mostrarTurno(reservado, telefono));
 
@@ -316,13 +372,16 @@ formCancelar.addEventListener("submit", async (evento) => {
         }
     } catch (error) {
         mostrarMensajeCancelar(error.message, "error");
-    } finally {
-        buscar.disabled = false;
     }
 });
 
 // Cada paso va en el link (#datos, #listo, #cancelar), así funciona el botón
 // de volver del celular y la barbería puede compartir el de cancelar
+
+const TITULOS = {
+    "": "Reservar turno", datos: "Tus datos", listo: "Turno reservado",
+    cancelar: "Cancelar turno"
+};
 
 function mostrarVista() {
     let vista = location.hash.slice(1);
@@ -337,15 +396,15 @@ function mostrarVista() {
         history.replaceState(null, "", location.pathname);
     }
 
-    const hayTurnos = barberos.length > 0;
+    const hayTurnos = cargando || barberos.length > 0;
     formulario.hidden = vista !== "" || !hayTurnos;
     formDatos.hidden = vista !== "datos";
     el("vistaListo").hidden = vista !== "listo";
     el("vistaCancelar").hidden = vista !== "cancelar";
     el("volver").hidden = vista !== "datos" && vista !== "cancelar";
-    el("irCancelar").hidden = vista === "cancelar";
     el("cancelarAbajo").hidden = vista === "cancelar" || vista === "datos";
-    el("titulo").textContent = nombreBarberia;
+    el("titulo").textContent = nombreBarberia || TITULOS[""];
+    document.title = [TITULOS[vista], nombreBarberia].filter(Boolean).join(" | ");
     document.querySelector("main").dataset.vista = vista && "paso";
 
     mostrarMensaje("");
@@ -353,7 +412,10 @@ function mostrarVista() {
     mostrarMensajeCancelar("");
 
     if (vista === "datos") mostrarBoleta(el("resumen"), datosTurno());
-    if (vista === "listo") mostrarBoleta(el("reservado"), ultimoTurno);
+    if (vista === "listo") {
+        mostrarBoleta(el("reservado"), ultimoTurno);
+        el("celularAviso").textContent = ultimoTurno.telefono;
+    }
 
     if (vista === "" && !hayTurnos) {
         mostrarMensaje(
@@ -378,47 +440,74 @@ window.addEventListener("hashchange", () => {
 
     mostrarVista();
     scrollTo(0, 0);
-    el("titulo").focus({ preventScroll: true });
+
+    // Un lector de pantalla lee el título del paso, no siempre el mismo
+    const paso = [...document.querySelectorAll(".hoja h2")]
+        .find((titulo) => titulo.offsetParent);
+    (paso || el("titulo")).focus({ preventScroll: true });
 
     // Después de reservar o cancelar cambian los horarios libres
     if (volvioAElegir && turno.barbero && !turno.hora) cargarCalendario();
 });
 
 async function iniciar() {
-    try {
-        const datos = await consultar(`/api/barberia/publica?${enBarberia}`);
-        nombreBarberia = datos.nombre;
-        document.title = `Reservar turno | ${datos.nombre}`;
-        el("titulo").textContent = datos.nombre;
+    const datos = await pedir(`/api/barberia/publica?${enBarberia}`);
+    nombreBarberia = datos.nombre;
+    el("titulo").textContent = datos.nombre;
 
-        if (datos.tiene_logo) {
-            const logo = document.createElement("img");
-            logo.src = `/api/barberia/logo/${datos.slug}`;
-            logo.alt = "";
-            el("marca").replaceChildren(logo);
+    if (datos.tiene_logo) {
+        const logo = document.createElement("img");
+        logo.src = `/api/barberia/logo/${datos.slug}`;
+        logo.alt = "";
+        el("marca").replaceChildren(logo);
+    }
+
+    [barberos, servicios] = await Promise.all([
+        pedir(`/api/barberos?${enBarberia}`),
+        pedir(`/api/servicios?${enBarberia}`)
+    ]);
+
+    if (barberos.length > 0) {
+        const antes = leerElegido();
+        turno.barbero = barberos.find((b) => b.id === antes.barbero) ||
+            barberos[0];
+        turno.servicio = servicios.find((s) => s.id === antes.servicio) || null;
+        turno.fecha = antes.fecha || "";
+        turno.hora = antes.hora || "";
+        el("nombre").value = antes.nombre || "";
+        el("telefono").value = antes.telefono || "";
+
+        mostrarBarberos();
+        mostrarServicios();
+
+        // Descarta el horario guardado si ya no está libre
+        const estabaEnDatos = location.hash === "#datos" && turno.hora;
+        await cargarCalendario();
+        cargando = false;
+        mostrarVista();
+
+        if (estabaEnDatos && !turno.hora && calendario.length > 0) {
+            mostrarMensaje(
+                "Ese horario ya no está disponible. Elegí otro.", "error"
+            );
         }
-
-        [barberos, servicios] = await Promise.all([
-            consultar(`/api/barberos?${enBarberia}`),
-            consultar(`/api/servicios?${enBarberia}`)
-        ]);
-    } catch (error) {
-        // Sin barbería, o con la clave vencida, no hay nada para reservar
-        mostrarMensaje(error.message, "error");
         return;
     }
 
-    if (barberos.length > 0) {
-        [turno.barbero] = barberos;
-        mostrarBarberos();
-        mostrarServicios();
-        el("dias").replaceChildren(
-            ...Array.from({ length: 8 }, () => nodo("div", "espera"))
-        );
-        cargarCalendario();
-    }
-
+    cargando = false;
     mostrarVista();
 }
 
-iniciar();
+// Sin barbería, o con la clave vencida, no hay nada para reservar
+async function empezar() {
+    formulario.hidden = location.hash === "#cancelar";
+
+    try {
+        await iniciar();
+    } catch (error) {
+        formulario.hidden = true;
+        throw error;
+    }
+}
+
+conReintento(mensaje, empezar);

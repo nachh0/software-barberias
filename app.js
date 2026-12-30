@@ -44,6 +44,11 @@ app.use(session({
     }
 }));
 
+// La letra no cambia: el navegador la guarda y no vuelve a pedirla
+app.use('/fonts', express.static(path.join(__dirname, 'public/fonts'), {
+    maxAge: '365d', immutable: true
+}));
+
 // Servir los archivos de la interfaz
 app.use(express.static(path.join(__dirname, 'public')));
 

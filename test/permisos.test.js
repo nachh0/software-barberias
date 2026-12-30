@@ -44,7 +44,8 @@ test('permisos de la API', async (t) => {
         ['POST', '/servicios'], ['PUT', '/servicios/1'],
         ['DELETE', '/servicios/1'],
         ['GET', '/usuarios/barberos'], ['PUT', '/usuarios/barberos/1'],
-        ['PATCH', '/turnos/1/estado'], ['POST', '/turnos/panel'],
+        ['PATCH', '/turnos/1/estado'], ['PATCH', '/turnos/1/aviso'],
+        ['POST', '/turnos/panel'],
         ['GET', '/horarios'], ['PUT', '/horarios'],
         ['GET', '/bloqueos'], ['POST', '/bloqueos'],
         ['DELETE', '/bloqueos/1'],
@@ -60,6 +61,7 @@ test('permisos de la API', async (t) => {
 
     assert.equal(await pedir('GET', '/turnos'), 401);
     assert.equal(await pedir('GET', '/turnos', 'dueno'), 200);
+    assert.equal(await pedir('GET', '/turnos/cantidades'), 401);
 
     // El público entra con el link de una barbería
     assert.equal(await pedir('GET', '/servicios'), 401);

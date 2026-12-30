@@ -120,8 +120,9 @@ function crearFicha(barbero) {
                     nodo('span', 'dato', iconoServicio(s.nombre), s.nombre))
                 : ['Sin servicios']))),
         nodo('div', 'acciones',
-            crearBoton('Editar', `Editar a ${nombre}`, () => {
-                mensaje.textContent = '';
+            crearBoton('Editar', `Editar a ${nombre}`, (evento) => {
+                botonEdicion = evento.currentTarget;
+                avisar(mensaje, '');
                 mostrarFormulario(barbero);
             }),
             barbero.activo
@@ -204,15 +205,19 @@ formulario.addEventListener('submit', (evento) => {
                 servicios: [...elegidos].map((casilla) => Number(casilla.value))
             }
         );
+        const editando = enEdicion !== null;
         mostrarFormulario();
         await actualizar();
+        if (editando) el('panel-formulario').querySelector('summary').focus();
         return `Barbero guardado: ${nombreCompleto(barbero)}`;
     });
 });
 
 el('comision').addEventListener('input', mostrarGeneral);
 
-el('cancelar').addEventListener('click', () => mostrarFormulario());
+alCerrarEdicion(
+    el('panel-formulario'), () => enEdicion !== null, () => mostrarFormulario()
+);
 
 selector.addEventListener('change', () => {
     el('usuario').value = selector.selectedOptions[0].dataset.usuario || '';
@@ -241,4 +246,4 @@ async function iniciar() {
     await actualizar();
 }
 
-iniciar().catch((error) => { mensaje.textContent = error.message; });
+conReintento(mensaje, iniciar);

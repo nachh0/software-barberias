@@ -49,16 +49,28 @@ exports.enlaceConfirmacion = (turno) => {
         '¡Te esperamos!');
 };
 
+const enArgentina = (momento) => momento.toLocaleString('sv-SE', {
+    timeZone: 'America/Argentina/Buenos_Aires'
+});
+const yaEmpezo = (turno, ahora) =>
+    `${turno.fecha} ${turno.hora}` <= enArgentina(ahora).slice(0, 16);
+
+// Para avisarle al cliente que la barbería canceló un turno que no empezó
+exports.enlaceCancelacion = (turno, barberia, link, ahora = new Date()) => {
+    if (yaEmpezo(turno, ahora)) return null;
+
+    const { nombre, detalle, cuando } = describir(turno);
+
+    return enlace(turno.telefono,
+        `Hola ${nombre}, tuvimos que cancelar tu turno en ${barberia}: ` +
+        `${detalle}, ${cuando}. Podés sacar otro acá: ${link.split('#')[0]}`);
+};
+
 // `linkCancelar` lleva a la pantalla donde el cliente cancela con su celular.
 // Un turno que ya empezó no se recuerda.
 // shortcut: hora fija de Argentina, cambiar al sumar barberías de otro país
 exports.enlaceRecordatorio = (turno, barberia, linkCancelar, ahora = new Date()) => {
-    const enArgentina = (momento) => momento.toLocaleString('sv-SE', {
-        timeZone: 'America/Argentina/Buenos_Aires'
-    });
-    if (`${turno.fecha} ${turno.hora}` <= enArgentina(ahora).slice(0, 16)) {
-        return null;
-    }
+    if (yaEmpezo(turno, ahora)) return null;
 
     const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
     const cerca = turno.fecha === enArgentina(ahora).slice(0, 10) ? 'hoy '

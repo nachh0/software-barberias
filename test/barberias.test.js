@@ -758,7 +758,17 @@ test('el cliente cancela con su celular', async () => {
     const { datos: turnos } = await buscar('+54 9 11 5555-0000');
     assert.deepEqual(turnos.map((t) => t.hora), ['09:00', '09:30']);
     assert.deepEqual(Object.keys(turnos[0]),
-        ['id', 'fecha', 'hora', 'servicio', 'barbero']);
+        ['id', 'fecha', 'hora', 'servicio', 'barbero', 'estado']);
+    assert.equal(turnos[0].estado, 'pendiente');
+
+    // El archivo para el calendario, con la hora en UTC
+    const evento = (horario) => pedir('GET',
+        `/api/turnos/evento?barberia=${uno.slug}&barbero_id=${uno.barbero.id}` +
+        `&servicio_id=${uno.servicio.id}&fecha=${LUNES}&horario=${horario}`);
+    const { tipo, datos: archivo } = await evento('09:00');
+    assert.match(tipo, /^text\/calendar/);
+    assert.match(Buffer.from(archivo).toString(), /DTSTART:20300107T120000Z\r\n/);
+    assert.equal((await evento('9')).estado, 400);
     assert.deepEqual((await buscar('1155550001')).datos, []);
     assert.equal((await buscar('123')).estado, 400);
     assert.equal((await buscar(undefined)).estado, 400);

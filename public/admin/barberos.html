@@ -5,20 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Barberos</title>
     <meta name="theme-color" content="#161616">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
     <script src="/js/api.js" defer></script>
     <script src="/js/barberos.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
     <header>
         <img id="logo" class="logo" alt="" hidden>
         <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
-        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <div class="titulo">
+            <h1>Barberos</h1>
+            <p id="nombre-barberia"></p>
+        </div>
         <nav class="secciones" aria-label="Secciones">
             <a href="/admin/">
                 <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
@@ -61,8 +67,8 @@
         </nav>
     </header>
 
-    <main>
-        <p id="mensaje" role="status"></p>
+    <main id="contenido" tabindex="-1">
+        <div id="mensaje" role="status"></div>
 
         <details class="panel" id="panel-formulario">
             <summary><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#agregar"/></svg> <span id="titulo-formulario">Agregar barbero</span></summary>
@@ -99,7 +105,12 @@
 
         <section class="panel">
             <h2 id="titulo-lista">Tus barberos</h2>
-            <ul id="lista" class="lista" aria-labelledby="titulo-lista"></ul>
+            <ul id="lista" class="lista" aria-labelledby="titulo-lista">
+                <li class="espera"></li>
+                <li class="espera"></li>
+                <li class="espera"></li>
+                <li class="espera"></li>
+            </ul>
         </section>
 
         <section class="panel">
@@ -122,7 +133,7 @@
                 <button type="submit" id="guardar-acceso">Guardar acceso</button>
             </form>
 
-            <p id="mensaje-acceso" role="status"></p>
+            <div id="mensaje-acceso" role="status"></div>
         </section>
     </main>
 </body>

@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar sesión</title>
     <meta name="theme-color" content="#1e1e1e">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/reservas.css">
+    <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
     <script src="/js/login.js" defer></script>
 </head>
 <body class="acceso">
@@ -30,7 +33,9 @@
             <button type="submit">Ingresar</button>
         </form>
 
-        <p id="mensaje" role="status"></p>
+        <div id="mensaje" role="status"></div>
+        <p class="nota ayuda">¿Olvidaste la contraseña? Si sos barbero, pedile una
+            nueva al dueño. Si sos dueño, escribile a quien te dio la clave.</p>
         <p class="enlace"><a href="/registro.html">Tengo una clave y quiero crear mi barbería</a></p>
     </main>
 

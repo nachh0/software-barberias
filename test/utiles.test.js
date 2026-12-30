@@ -1,6 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { enlaceConfirmacion, enlaceRecordatorio } = require('../utils/whatsapp');
+const {
+    enlaceCancelacion, enlaceConfirmacion, enlaceRecordatorio
+} = require('../utils/whatsapp');
+const { crearEvento } = require('../utils/evento');
 const limite = require('../middleware/limite');
 
 const turno = {
@@ -49,6 +52,34 @@ test('recordatorio de WhatsApp', () => {
     assert.match(texto('2026-12-30T10:59-03:00'), /hoy miércoles/);
     assert.equal(texto('2026-12-30T11:00-03:00'), null);
     assert.equal(texto('2026-12-28T12:00-03:00', '55550000'), null);
+});
+
+test('cancelación de WhatsApp', () => {
+    const texto = (ahora) => {
+        const url = enlaceCancelacion(
+            { ...turno, telefono: '1155550000' }, 'Barbería Uno',
+            'https://ejemplo.com/reservas/uno#cancelar', new Date(ahora)
+        );
+        return url && new URL(url).searchParams.get('text');
+    };
+
+    assert.equal(texto('2026-12-30T10:59-03:00'),
+        'Hola Juan, tuvimos que cancelar tu turno en Barbería Uno: Corte & ' +
+        'barba con Ana López, miércoles, 30 de diciembre a las 11:00. ' +
+        'Podés sacar otro acá: https://ejemplo.com/reservas/uno');
+    assert.equal(texto('2026-12-30T11:00-03:00'), null);
+});
+
+test('evento de calendario', () => {
+    const evento = crearEvento({
+        ...turno, uid: 'uno', duracion: 90, servicio: 'Corte, barba; ñandú',
+        barberia: 'Uno\nDos', link: 'https://ejemplo.com/reservas/uno#cancelar'
+    }, new Date('2026-12-28T12:00Z'));
+
+    assert.ok(evento.split('\r\n').every((r) => Buffer.byteLength(r) <= 75));
+    const entero = evento.replaceAll('\r\n ', '');
+    assert.match(entero, /DTSTART:20261230T140000Z\r\nDTEND:20261230T153000Z/);
+    assert.match(entero, /SUMMARY:Corte\\, barba\\; ñandú en Uno Dos\r\n/);
 });
 
 test('límite por clave y por ventana', (t) => {

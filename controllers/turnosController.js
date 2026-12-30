@@ -1,8 +1,9 @@
 const pool = require('../config/db');
 const {
-    enlaceConfirmacion, enlaceRecordatorio, mismoCelular
+    enlaceCancelacion, enlaceConfirmacion, enlaceRecordatorio, mismoCelular
 } = require('../utils/whatsapp');
 const { medioValido, montoValido } = require('../utils/caja');
+const { crearEvento } = require('../utils/evento');
 
 const ZONA = 'America/Argentina/Buenos_Aires';
 
@@ -270,11 +271,12 @@ exports.crearTurno = async (req, res) => {
             clienteId = nuevo.rows[0].id;
         }
 
-        await db.query(
+        const { rows: [turno] } = await db.query(
             `INSERT INTO turnos
                  (cliente_id, barbero_id, servicio_id, fecha_hora, barberia_id,
                   estado)
-             VALUES ($1, $2, $3, $4::date + $5::time, $6, $7)`,
+             VALUES ($1, $2, $3, $4::date + $5::time, $6, $7)
+             RETURNING id`,
             [
                 clienteId, barbero_id, servicio_id, fecha, horario, barberiaId,
                 req.publico ? 'pendiente' : 'confirmado'
@@ -283,7 +285,11 @@ exports.crearTurno = async (req, res) => {
 
         await db.query('COMMIT');
 
-        res.status(201).json({ mensaje: 'Turno reservado' });
+        res.status(201).json({
+            mensaje: 'Turno reservado',
+            // Con el id, el panel encuentra el turno en la agenda
+            ...(!req.publico && { id: turno.id })
+        });
     } catch (error) {
         if (db) await db.query('ROLLBACK').catch(console.error);
 
@@ -293,6 +299,52 @@ exports.crearTurno = async (req, res) => {
         if (db) db.release();
     }
 };
+
+// Archivo para el calendario del celular. No lleva datos del cliente: el link
+// solo dice barbero, servicio, día y hora
+exports.descargarEvento = async (req, res) => {
+    const { fecha, horario } = req.query;
+    const barberoId = Number(req.query.barbero_id);
+    const servicioId = Number(req.query.servicio_id);
+
+    if (
+        !Number.isInteger(barberoId) || !Number.isInteger(servicioId) ||
+        !fechaValida(fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)
+    ) {
+        return res.status(400).json({ error: 'El turno no es válido' });
+    }
+
+    try {
+        const { rows: [turno] } = await pool.query(
+            `SELECT s.nombre AS servicio, s.duracion,
+                    TRIM(b.nombre || ' ' || b.apellido) AS barbero
+             FROM barbero_servicio bs
+             JOIN barberos b ON b.id = bs.barbero_id
+             JOIN servicios s ON s.id = bs.servicio_id
+             WHERE b.id = $1 AND s.id = $2 AND b.barberia_id = $3`,
+            [barberoId, servicioId, req.barberia.id]
+        );
+
+        if (!turno) {
+            return res.status(404).json({ error: 'El turno no es válido' });
+        }
+
+        res.set('Content-Type', 'text/calendar; charset=utf-8');
+        res.set('Content-Disposition', 'attachment; filename="turno.ics"');
+        res.send(crearEvento({
+            ...turno, fecha, hora: horario, barberia: req.barberia.nombre,
+            uid: `${req.barberia.slug}-${barberoId}-${fecha}-${horario}`,
+            link: linkCancelar(req)
+        }));
+    } catch (error) {
+        console.error('Error al crear el evento:', error.message);
+        res.status(500).json({ error: 'No se pudo crear el evento' });
+    }
+};
+
+// Pantalla de la reserva donde el cliente cancela con su celular
+const linkCancelar = (req) =>
+    `${req.protocol}://${req.get('host')}/reservas/${req.barberia.slug}#cancelar`;
 
 function celularValido(telefono) {
     if (typeof telefono !== 'string') return false;
@@ -304,7 +356,7 @@ function celularValido(telefono) {
 // Turnos que todavía no empezaron y se reservaron con ese celular
 async function buscarPorCelular(barberiaId, celular) {
     const { rows } = await pool.query(
-        `SELECT t.id, c.telefono,
+        `SELECT t.id, c.telefono, t.estado,
                 to_char(t.fecha_hora, 'YYYY-MM-DD') AS fecha,
                 to_char(t.fecha_hora, 'HH24:MI') AS hora,
                 s.nombre AS servicio,
@@ -338,8 +390,8 @@ exports.buscarTurnosCliente = async (req, res) => {
     try {
         const turnos = await buscarPorCelular(req.barberia.id, telefono);
 
-        res.json(turnos.map(({ id, fecha, hora, servicio, barbero }) =>
-            ({ id, fecha, hora, servicio, barbero })));
+        res.json(turnos.map(({ id, fecha, hora, servicio, barbero, estado }) =>
+            ({ id, fecha, hora, servicio, barbero, estado })));
     } catch (error) {
         console.error('Error al buscar turnos:', error.message);
         res.status(500).json({ error: 'No se pudieron buscar tus turnos' });
@@ -380,19 +432,13 @@ exports.cancelarTurnoCliente = async (req, res) => {
     }
 };
 
-// Turnos de un día, los activos entre dos fechas (`desde` y `hasta`) o,
-// sin fechas, los próximos por confirmar.
+// Turnos de un día o, sin fecha, los próximos por confirmar.
 // El dueño ve todos; cada barbero, solo los suyos.
 exports.listarTurnos = async (req, res) => {
-    const { fecha, desde, hasta } = req.query;
+    const { fecha } = req.query;
     const { rol, barbero_id } = req.session.usuario;
 
-    const conRango = desde !== undefined || hasta !== undefined;
-
-    if (
-        (fecha !== undefined && !fechaValida(fecha)) ||
-        (conRango && !(fechaValida(desde) && fechaValida(hasta)))
-    ) {
+    if (fecha !== undefined && !fechaValida(fecha)) {
         return res.status(400).json({ error: 'La fecha no es válida' });
     }
 
@@ -406,7 +452,12 @@ exports.listarTurnos = async (req, res) => {
                     s.nombre AS servicio,
                     COALESCE(t.precio, s.precio)::float8 AS precio,
                     t.medio_pago, t.propina::float8 AS propina,
-                    TRIM(b.nombre || ' ' || b.apellido) AS barbero
+                    t.barbero_id,
+                    TRIM(b.nombre || ' ' || b.apellido) AS barbero,
+                    to_char(t.confirmacion_abierta AT TIME ZONE '${ZONA}',
+                        'YYYY-MM-DD HH24:MI') AS confirmacion_abierta,
+                    to_char(t.recordatorio_abierto AT TIME ZONE '${ZONA}',
+                        'YYYY-MM-DD HH24:MI') AS recordatorio_abierto
              FROM turnos t
              JOIN clientes c ON c.id = t.cliente_id
              JOIN servicios s ON s.id = t.servicio_id
@@ -414,9 +465,7 @@ exports.listarTurnos = async (req, res) => {
              WHERE t.barberia_id = $3
                AND ($2::int IS NULL OR t.barbero_id = $2)
                AND (t.fecha_hora::date = $1::date
-                OR (t.fecha_hora::date BETWEEN $4::date AND $5::date
-                    AND t.estado <> 'cancelado')
-                OR ($1::date IS NULL AND $4::date IS NULL
+                OR ($1::date IS NULL
                     AND t.estado = 'pendiente'
                     AND t.fecha_hora::date >= (NOW() AT TIME ZONE
                         'America/Argentina/Buenos_Aires')::date))
@@ -424,24 +473,86 @@ exports.listarTurnos = async (req, res) => {
             [
                 fecha ?? null,
                 rol === 'dueno' ? null : barbero_id,
-                req.barberia.id,
-                desde ?? null,
-                hasta ?? null
+                req.barberia.id
             ]
         );
 
-        const { nombre, slug } = req.barberia;
-        const linkCancelar =
-            `${req.protocol}://${req.get('host')}/reservas/${slug}#cancelar`;
+        const { nombre } = req.barberia;
+        const link = linkCancelar(req);
 
         res.json(rows.map((turno) => ({
             ...turno,
             whatsapp: enlaceConfirmacion(turno),
-            recordatorio: enlaceRecordatorio(turno, nombre, linkCancelar)
+            recordatorio: enlaceRecordatorio(turno, nombre, link),
+            cancelacion: enlaceCancelacion(turno, nombre, link)
         })));
     } catch (error) {
         console.error('Error al listar turnos:', error.message);
         res.status(500).json({ error: 'No se pudieron obtener los turnos' });
+    }
+};
+
+// Cuántos turnos sin cancelar tiene cada barbero, por día, entre dos fechas
+exports.contarTurnos = async (req, res) => {
+    const { desde, hasta } = req.query;
+    const { rol, barbero_id } = req.session.usuario;
+
+    if (!fechaValida(desde) || !fechaValida(hasta)) {
+        return res.status(400).json({ error: 'La fecha no es válida' });
+    }
+
+    try {
+        const { rows } = await pool.query(
+            `SELECT to_char(fecha_hora, 'YYYY-MM-DD') AS fecha, barbero_id,
+                    COUNT(*)::int AS cantidad
+             FROM turnos
+             WHERE barberia_id = $1 AND ($2::int IS NULL OR barbero_id = $2)
+               AND fecha_hora::date BETWEEN $3::date AND $4::date
+               AND estado <> 'cancelado'
+             GROUP BY 1, 2 ORDER BY 1, 2`,
+            [
+                req.barberia.id, rol === 'dueno' ? null : barbero_id,
+                desde, hasta
+            ]
+        );
+
+        res.json(rows);
+    } catch (error) {
+        console.error('Error al contar turnos:', error.message);
+        res.status(500).json({ error: 'No se pudieron obtener los turnos' });
+    }
+};
+
+const AVISOS = new Map([
+    ['confirmacion', 'confirmacion_abierta'],
+    ['recordatorio', 'recordatorio_abierto']
+]);
+
+// Anota que el dueño abrió un mensaje de WhatsApp. Si llegó a enviarlo no se
+// puede saber
+exports.anotarAviso = async (req, res) => {
+    const { id } = req.params;
+    const columna = AVISOS.get(req.body?.aviso);
+
+    if (!/^\d{1,9}$/.test(id) || !columna) {
+        return res.status(400).json({ error: 'El aviso no es válido' });
+    }
+
+    try {
+        const { rowCount } = await pool.query(
+            `UPDATE turnos SET ${columna} = now()
+             WHERE id = $1 AND barberia_id = $2`,
+            [id, req.barberia.id]
+        );
+
+        if (rowCount === 0) {
+            return res.status(404).json({ error: 'El turno no existe' });
+        }
+
+        res.json({ mensaje: 'Aviso anotado' });
+    } catch (error) {
+        console.error('Error al anotar el aviso:', error.message);
+        res.status(500).json({ error: 'No se pudo anotar el aviso' });
     }
 };
 

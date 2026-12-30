@@ -129,17 +129,18 @@ test('reserva sin cuenta', async (t) => {
         ['09:00 Juan pendiente', '10:00 Juan pendiente']);
     assert.deepEqual(await listar({ fecha: MARTES }), []);
 
-    // El rango incluye sus dos extremos
-    assert.equal((await listar({ desde: LUNES, hasta: LUNES })).length, 2);
-    assert.equal(
-        (await listar({ desde: HOY, hasta: LUNES })).length, 2);
-    assert.deepEqual(
-        await listar({ desde: MARTES, hasta: sumarDias(LUNES, 7) }), []);
+    // La cuenta por día incluye los dos extremos
+    const contar = async (desde, hasta, session = DUENO) => (await llamar(
+        turnos.contarTurnos, { query: { desde, hasta }, session }
+    )).datos.map((dia) => `${dia.fecha} ${dia.barbero_id} ${dia.cantidad}`);
+    assert.deepEqual(await contar(LUNES, LUNES), [`${LUNES} 1 2`]);
+    assert.deepEqual(await contar(HOY, LUNES), [`${LUNES} 1 2`]);
+    assert.deepEqual(await contar(MARTES, sumarDias(LUNES, 7)), []);
     for (const query of [
         { desde: LUNES }, { hasta: LUNES }, { desde: LUNES, hasta: 'x' }
     ]) {
         assert.equal((await llamar(
-            turnos.listarTurnos, { query, session: DUENO })).codigo, 400);
+            turnos.contarTurnos, { query, session: DUENO })).codigo, 400);
     }
 
     // Cada barbero ve solo lo suyo y pierde el acceso al desactivarse
@@ -149,8 +150,20 @@ test('reserva sin cuenta', async (t) => {
     assert.equal((await listar({ fecha: LUNES }, barbero(1))).length, 2);
     assert.deepEqual(await listar({ fecha: LUNES }, barbero(2)), []);
     assert.deepEqual(await listar({}, barbero(2)), []);
-    assert.deepEqual(
-        await listar({ desde: LUNES, hasta: LUNES }, barbero(2)), []);
+    assert.deepEqual(await contar(LUNES, LUNES, barbero(2)), []);
+
+    // Queda anotado cuándo se abrió cada mensaje de WhatsApp
+    const anotar = async (aviso, id = '1') => (await llamar(
+        turnos.anotarAviso, { params: { id }, body: { aviso } }
+    )).codigo;
+    assert.equal(await anotar('otro'), 400);
+    assert.equal(await anotar('confirmacion', '99'), 404);
+    assert.equal(await anotar('confirmacion'), 200);
+    const { datos: [, avisado] } = await llamar(
+        turnos.listarTurnos, { query: { fecha: LUNES }, session: DUENO }
+    );
+    assert.match(avisado.confirmacion_abierta, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+    assert.equal(avisado.recordatorio_abierto, null);
 
     const entra = async () => {
         let paso = false;
@@ -190,8 +203,7 @@ test('reserva sin cuenta', async (t) => {
     assert.equal(await cambiar('1', 'confirmado'), 200);
     assert.deepEqual(await listar({}), ['09:00 Juan pendiente']);
     assert.equal(await cambiar('1', 'cancelado'), 200);
-    assert.deepEqual(await listar({ desde: LUNES, hasta: LUNES }),
-        ['09:00 Juan pendiente']);
+    assert.deepEqual(await contar(LUNES, LUNES), [`${LUNES} 1 1`]);
     assert.equal(await cambiar('1', 'confirmado'), 409);
     assert.equal(await cambiar('1', 'pendiente'), 400);
     assert.equal(await cambiar('x', 'confirmado'), 400);

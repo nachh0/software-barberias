@@ -38,8 +38,9 @@ async function cargar() {
                 nodo('span', 'dato', icono('reloj'), `${servicio.duracion} min`)
             )),
         nodo('div', 'acciones',
-            crearBoton('Editar', `Editar ${servicio.nombre}`, () => {
-                mensaje.textContent = '';
+            crearBoton('Editar', `Editar ${servicio.nombre}`, (evento) => {
+                botonEdicion = evento.currentTarget;
+                avisar(mensaje, '');
                 mostrarFormulario(servicio);
             }),
             crearBoton('Eliminar', `Eliminar ${servicio.nombre}`,
@@ -77,12 +78,16 @@ formulario.addEventListener('submit', (evento) => {
                 duracion: Number(el('duracion').value)
             }
         );
+        const editando = idEdicion !== null;
         mostrarFormulario();
         await cargar();
+        if (editando) el('panel-formulario').querySelector('summary').focus();
         return `Servicio guardado: ${nombre}`;
     });
 });
 
-el('cancelar').addEventListener('click', () => mostrarFormulario());
+alCerrarEdicion(
+    el('panel-formulario'), () => idEdicion !== null, () => mostrarFormulario()
+);
 
-cargar().catch((error) => { mensaje.textContent = error.message; });
+conReintento(mensaje, cargar);

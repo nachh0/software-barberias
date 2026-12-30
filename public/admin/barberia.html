@@ -5,20 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbería | Mi barbería</title>
     <meta name="theme-color" content="#161616">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/selector.js" defer></script>
+    <script src="/js/comun.js" defer></script>
+    <script src="/js/api.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/qrcode.js" defer></script>
     <script src="/js/barberia.js" defer></script>
     <script src="/js/salir.js" defer></script>
 </head>
 <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
     <header>
         <img id="logo" class="logo" alt="" hidden>
         <span id="sin-logo" class="logo" aria-hidden="true"><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#tijera"/></svg></span>
-        <h1 id="nombre-barberia">Software de Barbería</h1>
+        <div class="titulo">
+            <h1>Mi barbería</h1>
+            <p id="nombre-barberia"></p>
+        </div>
         <nav class="secciones" aria-label="Secciones">
             <a href="/admin/">
                 <svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#turnos"/></svg>
@@ -61,7 +68,7 @@
         </nav>
     </header>
 
-    <main>
+    <main id="contenido" tabindex="-1">
         <section class="panel" id="seccion-clave">
             <h2>Clave mensual</h2>
             <p id="vencimiento"></p>
@@ -74,7 +81,7 @@
                 <button type="submit">Activar un mes</button>
             </form>
 
-            <p id="mensaje-clave" role="status"></p>
+            <div id="mensaje-clave" role="status"></div>
         </section>
 
         <section class="panel" id="seccion-reservas" hidden>
@@ -95,7 +102,7 @@
                     Descargar QR
                 </button>
             </div>
-            <p id="mensaje-reservas" role="status"></p>
+            <div id="mensaje-reservas" role="status"></div>
         </section>
 
         <section class="panel" id="seccion-datos" hidden>
@@ -112,7 +119,7 @@
                 <button type="submit">Guardar</button>
             </form>
 
-            <p id="mensaje" role="status"></p>
+            <div id="mensaje" role="status"></div>
         </section>
     </main>
 </body>

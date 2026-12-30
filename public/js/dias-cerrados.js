@@ -39,13 +39,14 @@ function turnosReservados(turnos) {
         const agenda = document.createElement('a');
         agenda.href = `/admin/?fecha=${turno.fecha}`;
         agenda.textContent = `${escribirDia(turno.fecha)}, ${turno.hora}`;
-        fila.append(agenda, `: ${turno.cliente} con ${turno.barbero}`);
+        fila.append(agenda, nodo('span', '',
+            `${turno.cliente} con ${turno.barbero}`));
 
         if (turno.telefono) {
             const telefono = document.createElement('a');
             telefono.href = `tel:${turno.telefono}`;
-            telefono.textContent = turno.telefono;
-            fila.append(', ', telefono);
+            telefono.append(icono('telefono'), turno.telefono);
+            fila.append(telefono);
         }
 
         lista.append(fila);
@@ -123,12 +124,11 @@ async function iniciarCierres() {
     const [barberos] = await Promise.all([
         consultar('/api/barberos'), mostrarCierres()
     ]);
-    el('cierre-barbero').append(
+    el('cierre-barbero').replaceChildren(
+        new Option('Toda la barbería', ''),
         ...barberos.filter((barbero) => barbero.activo).map((barbero) =>
             new Option(`${barbero.nombre} ${barbero.apellido}`.trim(), barbero.id))
     );
 }
 
-iniciarCierres().catch((error) => {
-    mensajeCierre.textContent = error.message;
-});
+conReintento(mensajeCierre, iniciarCierres);
