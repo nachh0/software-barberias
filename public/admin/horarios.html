@@ -13,6 +13,7 @@
     <script src="/js/comun.js" defer></script>
     <script src="/js/api.js" defer></script>
     <script src="/js/horarios.js" defer></script>
+    <script src="/js/plantillas.js" defer></script>
     <script src="/js/dias-cerrados.js" defer></script>
     <script src="/js/panel.js" defer></script>
     <script src="/js/salir.js" defer></script>
@@ -68,6 +69,41 @@
         </section>
 
         <section class="panel">
+            <h2 id="titulo-plantillas">Plantillas de horario</h2>
+            <p>Guardá con un nombre los horarios que más usás y aplicalos de
+               una vez, en los días de la plantilla o en toda la semana.</p>
+
+            <ul id="plantillas" class="lista" aria-labelledby="titulo-plantillas">
+                <li class="espera"></li>
+            </ul>
+
+            <div id="mensaje-plantilla" role="status"></div>
+
+            <details class="plegado" id="panel-plantilla">
+                <summary id="titulo-plantilla">Nueva plantilla</summary>
+
+                <form id="form-plantilla">
+                    <label for="nombre-plantilla">Nombre</label>
+                    <input id="nombre-plantilla" required maxlength="60"
+                           placeholder="Horario normal" autocomplete="off">
+
+                    <fieldset>
+                        <legend>Días</legend>
+                        <div id="dias-plantilla" class="opciones de-semana"></div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>Horarios de esos días</legend>
+                        <div id="horas-plantilla"></div>
+                    </fieldset>
+
+                    <button type="submit" id="guardar-plantilla">Guardar plantilla</button>
+                    <button type="button" id="cancelar" class="secundario" hidden>Cancelar edición</button>
+                </form>
+            </details>
+        </section>
+
+        <section class="panel">
             <h2>Feriados y vacaciones</h2>
             <p>En los días cerrados no se pueden reservar turnos. Los que ya
                estaban reservados no se cancelan solos.</p>
@@ -100,5 +136,26 @@
             </ul>
         </section>
     </main>
+
+    <dialog id="aplicar" aria-labelledby="titulo-aplicar">
+        <h2 id="titulo-aplicar"></h2>
+        <p id="horas-aplicar" class="nota"></p>
+
+        <form id="form-aplicar">
+            <fieldset id="donde">
+                <legend>¿En qué días?</legend>
+                <div id="opciones-dias" class="opciones"></div>
+            </fieldset>
+
+            <label for="aplicar-barbero">¿A quién?</label>
+            <select id="aplicar-barbero"></select>
+
+            <p class="nota" id="nota-aplicar"></p>
+            <div id="mensaje-aplicar" role="status"></div>
+
+            <button type="submit" id="confirmar-aplicar">Aplicar horario</button>
+            <button type="button" class="secundario" id="cerrar-aplicar">Volver</button>
+        </form>
+    </dialog>
 </body>
 </html>

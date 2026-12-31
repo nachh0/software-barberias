@@ -321,6 +321,84 @@ test('horario semanal de los barberos', async () => {
     assert.equal((await reservar(a.slug, a)).estado, 409);
 });
 
+test('plantillas de horario', async () => {
+    const a = await armar('pa');
+    const b = await armar('pb');
+    const otro = (await pedir('POST', '/api/barberos',
+        { cookie: a.cookie, datos: PERSONA })).datos;
+    const normal = {
+        nombre: ' Horario normal ', dias: [5, 1, 2, 3, 4, 1],
+        horarios: [['16:00', '22:00'], ['10:00', '13:00']]
+    };
+    const usar = (metodo, ruta, datos, cookie = a.cookie) =>
+        pedir(metodo, `/api/plantillas${ruta}`, { cookie, datos });
+    const ver = async () => (await pedir('GET', '/api/horarios',
+        { cookie: a.cookie })).datos.map((h) =>
+        [h.barbero_id, h.dia_semana, h.hora_inicio, h.hora_fin]);
+
+    for (const mal of [
+        { nombre: ' ' }, { nombre: 'a'.repeat(61) }, { dias: [] },
+        { dias: [7] }, { dias: ['1'] }, { horarios: [] },
+        { horarios: [[['10:00'], '13:00']] }, { horarios: [['13:00', '10:00']] },
+        { horarios: [['10:00', '13:00'], ['12:00', '15:00']] }
+    ]) {
+        assert.equal((await usar('POST', '', { ...normal, ...mal })).estado, 400);
+    }
+
+    const creada = await usar('POST', '', normal);
+    assert.equal(creada.estado, 201);
+    const { id } = creada.datos;
+    assert.deepEqual(creada.datos, {
+        id, nombre: 'Horario normal', dias: [1, 2, 3, 4, 5],
+        horarios: [['10:00', '13:00'], ['16:00', '22:00']]
+    });
+    assert.equal((await usar('POST', '',
+        { ...normal, nombre: 'HORARIO NORMAL' })).estado, 409);
+
+    // Cada barbería ve y usa solo las suyas, y en sus barberos
+    assert.deepEqual((await usar('GET', '', null, b.cookie)).datos, []);
+    assert.equal((await usar('POST', '', normal, b.cookie)).estado, 201);
+    assert.equal((await usar('PUT', `/${id}`, normal, b.cookie)).estado, 404);
+    assert.equal((await usar('DELETE', `/${id}`, null, b.cookie)).estado, 404);
+    assert.equal((await usar('POST', `/${id}/aplicar`,
+        { barberos: [b.barbero.id] }, b.cookie)).estado, 404);
+    assert.equal((await usar('POST', `/${id}/aplicar`,
+        { barberos: [a.barbero.id, b.barbero.id] })).estado, 404);
+    assert.equal((await usar('POST', `/${id}/aplicar`,
+        { barberos: [] })).estado, 400);
+
+    // En sus días: reemplaza el lunes y conserva el sábado
+    await guardarHorarios(a.cookie, [a.barbero.id],
+        [[1, '08:00', '20:00'], [6, '09:00', '12:00']]);
+    const enDias = (barbero, dias) => dias.flatMap((dia) => [
+        [barbero, dia, '10:00', '13:00'], [barbero, dia, '16:00', '22:00']
+    ]);
+    assert.equal((await usar('POST', `/${id}/aplicar`,
+        { barberos: [a.barbero.id] })).estado, 200);
+    assert.deepEqual(await ver(), [
+        ...enDias(a.barbero.id, [1, 2, 3, 4, 5]),
+        [a.barbero.id, 6, '09:00', '12:00']
+    ]);
+    assert.equal((await reservar(a.slug, a, '16:00')).estado, 201);
+    assert.equal((await reservar(a.slug, a, '14:00')).estado, 409);
+
+    // Todos los días, para dos barberos
+    assert.equal((await usar('POST', `/${id}/aplicar`, {
+        barberos: [a.barbero.id, otro.id], todos_los_dias: true
+    })).estado, 200);
+    const semana = [a.barbero.id, otro.id].flatMap((barbero) =>
+        enDias(barbero, [0, 1, 2, 3, 4, 5, 6]));
+    assert.deepEqual(await ver(), semana);
+
+    // Editarla o eliminarla no cambia lo ya aplicado
+    const editada = await usar('PUT', `/${id}`,
+        { nombre: 'Verano', dias: [6], horarios: [['09:00', '12:00']] });
+    assert.equal(editada.datos.nombre, 'Verano');
+    assert.equal((await usar('DELETE', `/${id}`)).estado, 200);
+    assert.equal((await usar('DELETE', `/${id}`)).estado, 404);
+    assert.deepEqual(await ver(), semana);
+});
+
 test('feriados y vacaciones', async () => {
     const a = await armar('fa');
     const b = await armar('fb');
