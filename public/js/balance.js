@@ -22,11 +22,12 @@ const PAGOS = [
     ['Diferencia', plata('saldo')]
 ];
 const TIPOS = { gasto: 'Gasto', adelanto: 'Adelanto', pago: 'Pago' };
+// Lo que no es un número va marcado como palabra: se alinea a la izquierda
 const MOVIMIENTOS = [
-    ['Tipo', (fila) => TIPOS[fila.tipo]],
+    ['Tipo', (fila) => TIPOS[fila.tipo], 'palabra'],
     ['Detalle', (fila) =>
-        [fila.barbero, fila.detalle].filter(Boolean).join(': ')],
-    ['Medio de pago', (fila) => MEDIOS[fila.medio]],
+        [fila.barbero, fila.detalle].filter(Boolean).join(': '), 'palabra'],
+    ['Medio de pago', (fila) => MEDIOS[fila.medio], 'palabra'],
     ['Monto', plata('monto')],
     ['Acciones', (fila) => crearBoton(
         'Eliminar', `Eliminar ${descripcion(fila)}`,
@@ -131,9 +132,9 @@ function mostrarTabla(primera, columnas, filas, nombre) {
     const tabla = conRol(crear('table', '', 'cifras'), 'table');
     const cabeza = conRol(tabla.createTHead(), 'rowgroup');
     const titulos = conRol(cabeza.insertRow(), 'row');
-    titulos.append(...[primera, ...columnas.map(([titulo]) => titulo)]
-        .map((titulo) => {
-            const celda = conRol(crear('th', titulo), 'columnheader');
+    titulos.append(...[[primera], ...columnas]
+        .map(([titulo, , clase]) => {
+            const celda = conRol(crear('th', titulo, clase), 'columnheader');
             celda.scope = 'col';
             return celda;
         }));
@@ -141,13 +142,16 @@ function mostrarTabla(primera, columnas, filas, nombre) {
     const cuerpo = conRol(tabla.createTBody(), 'rowgroup');
     for (const fila of filas) {
         const renglon = conRol(cuerpo.insertRow(), 'row');
-        const titular = conRol(crear('th', nombre(fila)), 'rowheader');
+        const titular = conRol(
+            crear('th', nombre(fila), primera === 'Día' ? 'fecha' : ''),
+            'rowheader');
         titular.scope = 'row';
         renglon.append(titular);
 
-        for (const [titulo, valor] of columnas) {
+        for (const [titulo, valor, clase = ''] of columnas) {
             const celda = conRol(renglon.insertCell(), 'cell');
             const contenido = valor(fila);
+            celda.className = clase;
             celda.dataset.titulo = titulo;
             celda.append(contenido);
             // En el celular no se muestran los que están en cero
@@ -204,39 +208,35 @@ function plegar(titulo, contenido) {
 }
 
 const nombreDia = (fecha) =>
-    // El mediodía evita que la zona horaria corra el día
-    new Date(`${fecha}T12:00`).toLocaleDateString(
-        'es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' }
-    );
+    `${partesDia(fecha).semana.toLowerCase()} ${diaYMes(fecha)}`;
+
+const crearAviso = (...contenido) =>
+    nodo('p', 'aviso', icono('alerta'), nodo('span', '', ...contenido));
 
 function avisos({ barberos, sin_completar: pasados }) {
     const lista = [];
     const sinComision = barberos.filter((b) => b.falta_comision);
 
     if (sinComision.length > 0) {
-        const aviso = crear('p', '', 'aviso');
         const enlace = crear('a', 'Cargalo en Barberos');
         enlace.href = '/admin/barberos.html';
-        aviso.append(
+        lista.push(crearAviso(
             'Falta el porcentaje de comisión de ' +
             `${sinComision.map((b) => b.barbero).join(', ')}. `, enlace, '.'
-        );
-        lista.push(aviso);
+        ));
     }
 
     if (pasados.length > 0) {
         const dias = [...new Set(pasados)].map(nombreDia).join('; ');
-        const aviso = crear('p', '', 'aviso');
         const enlace = crear('a', 'la agenda');
         enlace.href = '/admin/';
-        aviso.append(
+        lista.push(crearAviso(
             pasados.length === 1
                 ? 'Hay 1 turno que ya pasó y no está completado, así que no suma. '
                 : `Hay ${pasados.length} turnos que ya pasaron y no están completados, ` +
                     'así que no suman. ',
             'Podés completar o cancelar desde ', enlace, `: ${dias}.`
-        );
-        lista.push(aviso);
+        ));
     }
 
     return lista;
@@ -313,9 +313,10 @@ el('fecha').value = `${claveMes(hoy)}-${dosCifras(hoy.getDate())}`;
 // Lista propia: varios navegadores no tienen selector de mes
 for (let atras = 0; atras < 24; atras++) {
     const mes = new Date(hoy.getFullYear(), hoy.getMonth() - atras, 1);
-    el('mes').append(new Option(mes.toLocaleDateString(
-        'es-AR', { month: 'long', year: 'numeric' }
-    ), claveMes(mes)));
+    const nombre = mes.toLocaleDateString(
+        'es-AR', { month: 'long', year: 'numeric' });
+    el('mes').append(new Option(
+        nombre[0].toUpperCase() + nombre.slice(1), claveMes(mes)));
 }
 
 const cargarDia = () => cargar(el('fecha'), 'fecha', el('balance-dia'), false);

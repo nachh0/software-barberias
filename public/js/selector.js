@@ -61,6 +61,10 @@ function partesDia(fecha) {
     };
 }
 
+// Con barra: con guion, "3-12" parece un rango
+const diaYMes = (fecha) =>
+    `${Number(fecha.slice(8))}/${Number(fecha.slice(5, 7))}`;
+
 function caraDia(fecha, hoy) {
     const { semana, numero } = partesDia(fecha);
     return [

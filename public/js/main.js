@@ -54,7 +54,7 @@ function mostrarClientes() {
 
     if (hallados.length === 0) {
         listaVacia(lista, 'clientes', clientes.length === 0
-            ? 'Todavía no hay clientes registrados.'
+            ? 'Todavía no hay clientes. Agregá el primero arriba.'
             : 'Ningún cliente tiene ese nombre o teléfono.');
     }
 }
@@ -81,8 +81,8 @@ function mostrarFormulario(cliente) {
     }
 
     el('titulo-formulario').textContent =
-        cliente ? 'Editar cliente' : 'Registrar cliente';
-    el('guardar').textContent = cliente ? 'Guardar cambios' : 'Guardar cliente';
+        cliente ? 'Editar cliente' : 'Agregar cliente';
+    el('guardar').textContent = cliente ? 'Guardar cambios' : 'Agregar cliente';
     el('cancelar').hidden = !cliente;
 }
 
@@ -91,7 +91,7 @@ formulario.addEventListener('submit', (evento) => {
     const editando = idEdicion !== null;
 
     conAviso(el('guardar'), mensaje, async () => {
-        await consultar(
+        const guardado = await consultar(
             editando ? `/api/clientes/${idEdicion}` : '/api/clientes',
             editando ? 'PUT' : 'POST',
             {
@@ -103,9 +103,7 @@ formulario.addEventListener('submit', (evento) => {
         mostrarFormulario();
         await cargar();
         if (editando) panelFormulario.querySelector('summary').focus();
-        return editando
-            ? 'Cliente actualizado correctamente.'
-            : 'Cliente registrado correctamente.';
+        return `Cliente guardado: ${nombreCompleto(guardado)}`;
     });
 });
 

@@ -21,6 +21,9 @@ Oscuro, cálido y para tocar con el dedo. Se elige mirando: dibujos, iniciales, 
 - Mientras algo carga se ven bloques de espera (`.espera`), nunca una lista vacía.
 - Antes de cancelar, eliminar o reemplazar se pregunta con `confirmar`, no con la ventana del navegador, donde «Cancelar» se confunde.
 - Los bloques de espera miden lo mismo que lo que viene: la pantalla no salta al cargar.
+- Para pocas opciones con ícono y sin precio (medios de pago), `de-medios`; con precio y duración, `de-servicios`.
+- Los avisos fijos (`p.aviso`) llevan el ícono de alerta. Los campos del panel no pasan de 560px de ancho.
+- En las tablas, los números van a la derecha y las palabras (`palabra`) a la izquierda. Las fechas cortas se escriben con barra: «mar 15/12».
 - Un botón se deshabilita con `ocupar`, `mientras` o `conAviso`, que después devuelven el foco. Lo que lee un lector de pantalla empieza con el texto que se ve.
 - El menú del panel está una sola vez, en `vistas/menu.html`.
 - En cada turno hay una sola acción principal; las demás van en «Más». Lo atendido se pliega.

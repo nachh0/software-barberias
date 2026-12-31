@@ -42,7 +42,8 @@
 
 /* El teclado no deja lo enfocado detrás de lo que queda fijo abajo */
 html {
-    scroll-padding-block: 24px 116px;
+    scroll-padding-block: 24px 132px;
+    scrollbar-color: var(--borde-campo) transparent;
 }
 
 ::selection {
@@ -152,8 +153,8 @@ button[type="submit"] {
     font-weight: 750;
 }
 
-.principal:hover,
-button[type="submit"]:hover {
+.principal:not(:disabled):hover,
+button[type="submit"]:not(:disabled):hover {
     background: var(--acento-activo);
 }
 
@@ -200,6 +201,17 @@ select {
     color: var(--texto);
     font: inherit;
     font-size: 19px;
+}
+
+/* La flecha del navegador quedaba pegada al borde */
+select {
+    padding-right: 48px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb6a8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+    background-size: 24px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
 }
 
 input::placeholder {
@@ -367,6 +379,10 @@ dialog p {
     margin-bottom: 20px;
 }
 
+dialog form > button[type="submit"] {
+    margin-top: 14px;
+}
+
 /* Lugar de lo que todavía está cargando */
 .espera {
     min-height: 84px;
@@ -436,7 +452,11 @@ dialog p {
     overflow-wrap: break-word;
     hyphens: auto;
     transition: background-color 0.18s ease-out, border-color 0.18s ease-out,
-        color 0.18s ease-out;
+        color 0.18s ease-out, transform 0.18s ease-out;
+}
+
+.opciones label:active input:enabled + .cara {
+    transform: scale(0.98);
 }
 
 /* Lo ya elegido conserva su color al pasar el mouse o después de tocarlo */
@@ -541,11 +561,34 @@ dialog p {
     font-weight: 800;
 }
 
+/* Con este ancho entra «Transferencia» sin cortarse */
+.de-medios {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+.de-medios .cara {
+    min-height: 76px;
+    font-size: 17px;
+    line-height: 1.2;
+}
+
+@media (max-width: 360px) {
+    .de-medios .cara {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        min-height: 56px;
+        padding-inline: 14px;
+    }
+}
+
+.de-medios input:checked + .cara,
 .de-servicios input:checked + .cara {
     border-color: var(--acento);
     background: var(--celda-activa);
 }
 
+.de-medios input:checked + .cara .icono,
 .de-servicios input:checked + .cara .icono {
     color: var(--acento);
 }
