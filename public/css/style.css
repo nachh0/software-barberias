@@ -168,8 +168,15 @@ main > * {
     margin-bottom: 16px;
 }
 
-.panel > form {
+.panel > form,
+.panel > label + input,
+.panel > label + select {
     max-width: 560px;
+}
+
+.panel > label:not(.otro-dia) {
+    display: block;
+    margin-bottom: 10px;
 }
 
 #form-horarios {
@@ -242,6 +249,10 @@ summary {
     font-weight: 750;
     list-style: none;
     cursor: pointer;
+}
+
+summary:hover {
+    background: var(--acento-activo);
 }
 
 summary::-webkit-details-marker {
@@ -369,6 +380,10 @@ summary .cuenta {
 
 .plegado + .plegado {
     margin-top: 10px;
+}
+
+.plegado[open] + .plegado {
+    margin-top: 24px;
 }
 
 .plegado:first-child {
@@ -506,8 +521,15 @@ summary .cuenta {
 }
 
 .vacio {
+    display: grid;
+    grid-template-columns: auto 1fr;
     align-items: center;
     color: var(--suave);
+}
+
+.vacio > button {
+    grid-column: 2;
+    justify-self: start;
 }
 
 .vacio > .icono,
@@ -586,6 +608,10 @@ a.dato {
     flex-basis: 100%;
 }
 
+.ver-mas[aria-expanded="true"] {
+    background: var(--celda-activa);
+}
+
 .ficha .eliminar,
 .intervalo .eliminar,
 table .eliminar {
@@ -649,6 +675,10 @@ table .eliminar:hover {
 }
 
 /* Horario semanal */
+#dias {
+    margin-top: 14px;
+}
+
 .dia {
     display: grid;
     grid-template-columns: 170px 1fr;
@@ -719,6 +749,13 @@ table .eliminar:hover {
     padding: 16px;
     border-radius: 14px;
     background: var(--ambar-fondo);
+}
+
+p.aviso:has(> .icono) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+    max-width: none;
 }
 
 .aviso ul {
@@ -879,6 +916,16 @@ th, td {
     text-align: left;
 }
 
+/* Los renglones quedan alineados con los títulos */
+th:first-child {
+    padding-left: 0;
+}
+
+th:last-child,
+td:last-child {
+    padding-right: 0;
+}
+
 th {
     color: var(--suave);
     font-weight: 650;
@@ -897,6 +944,19 @@ tbody th {
 .cifras th:not(:first-child),
 .cifras td:not(:first-child) {
     text-align: right;
+}
+
+.cifras .palabra:not(:first-child) {
+    text-align: left;
+}
+
+.cifras tbody th.fecha {
+    white-space: nowrap;
+}
+
+.fecha::first-letter,
+.lectura::first-letter {
+    text-transform: uppercase;
 }
 
 /* Cuando la tabla no entra a lo ancho, cada renglón se apila. Lo decide
@@ -1002,29 +1062,18 @@ tbody th {
         grid-template-columns: 1fr;
     }
 
+    /* Las dos horas y quitar, en un renglón: sin el dibujo del reloj, que se
+       toca igual, y con el tacho solo, que conserva su nombre para quien usa
+       lector de pantalla */
+    .intervalo {
+        flex-wrap: nowrap;
+        gap: 6px;
+        width: 100%;
+    }
+
     .intervalo input {
         flex: 1;
-        min-width: 124px;
-        padding-inline: 10px;
-    }
-}
-
-@media (max-width: 380px) {
-    .secciones {
-        padding-inline: 2px;
-    }
-
-    .secciones > * {
-        letter-spacing: -0.02em;
-    }
-
-    /* La hora entera entra sin el dibujo del reloj; se toca igual */
-    .intervalo {
-        width: 100%;
-        gap: 6px;
-    }
-
-    .intervalo input {
+        width: 0;
         min-width: 0;
         padding-inline: 8px;
         font-size: 18px;
@@ -1035,11 +1084,31 @@ tbody th {
     }
 
     .intervalo .eliminar {
-        flex-basis: 100%;
+        flex: none;
+        gap: 0;
+        width: 48px;
+        padding: 0;
+        font-size: 0;
+    }
+}
+
+@media (min-width: 701px) {
+    .vacio {
+        grid-template-columns: auto 1fr auto;
     }
 
-    .intervalo:has(.eliminar) {
-        flex-wrap: wrap;
+    .vacio > button {
+        grid-column: 3;
+    }
+}
+
+@media (max-width: 380px) {
+    .secciones {
+        padding-inline: 2px;
+    }
+
+    .secciones > * {
+        letter-spacing: -0.02em;
     }
 
     .turno .quien {
@@ -1056,6 +1125,19 @@ tbody th {
 
     .servicio .opcion {
         flex-basis: 100%;
+    }
+}
+
+/* Con el tacho al lado se cortaría la hora */
+@media (max-width: 349px) {
+    .intervalo .eliminar {
+        flex-basis: 100%;
+        gap: 10px;
+        font-size: inherit;
+    }
+
+    .intervalo:has(.eliminar) {
+        flex-wrap: wrap;
     }
 }
 

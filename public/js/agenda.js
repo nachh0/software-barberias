@@ -56,7 +56,7 @@ function enlaceAviso(turno, aviso) {
     if (abierto) {
         const [dia, hora] = abierto.split(' ');
         const cuando = dia === fechaLocal(new Date())
-            ? hora : `el ${nombreDia(dia, { day: 'numeric', month: 'numeric' })}`;
+            ? hora : `el ${diaYMes(dia)}`;
         enlace.replaceChildren(icono('completado'), `${hecho} ${cuando}`);
         enlace.setAttribute('aria-label',
             `${hecho} ${cuando}. Volver a abrir el mensaje para ` +

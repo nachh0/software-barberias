@@ -16,6 +16,8 @@ async function cargar() {
     const link = `${location.origin}/reservas/${barberia.slug}`;
     el('link-reservas').href = link;
     el('link-reservas').textContent = link;
+    // El dibujo no espera a la letra por su cuenta. Si no carga, usa Arial
+    await document.fonts.load('750 76px Figtree').catch(() => {});
     dibujarQr(link, barberia.nombre);
 
     if (barberia.activa) await mostrarFaltante();
@@ -50,9 +52,9 @@ function dibujarQr(link, nombre) {
     }
 
     dibujo.textAlign = 'center';
-    dibujo.font = 'bold 76px Arial, sans-serif';
+    dibujo.font = '750 76px Figtree, Arial, sans-serif';
     dibujo.fillText(nombre, centro, 150, 900);
-    dibujo.font = '52px Arial, sans-serif';
+    dibujo.font = '500 52px Figtree, Arial, sans-serif';
     dibujo.fillText('Escaneá y sacá tu turno', centro, 1170, 900);
 }
 
@@ -94,9 +96,8 @@ async function mostrarFaltante() {
     const enlace = document.createElement('a');
     enlace.href = `/admin/${paso[0]}.html`;
     enlace.textContent = paso[1];
-    el('falta').replaceChildren(
-        'Todavía no podés recibir reservas. Para seguir, ', enlace, '.'
-    );
+    el('falta').replaceChildren(icono('alerta'), nodo('span', '',
+        'Todavía no podés recibir reservas. Para seguir, ', enlace, '.'));
 }
 
 function alEnviar(idFormulario, idMensaje, tarea) {

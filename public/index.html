@@ -32,7 +32,7 @@
         <div id="mensaje" role="status"></div>
 
         <details class="panel" id="panel-formulario">
-            <summary><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#agregar"/></svg> <span id="titulo-formulario">Registrar cliente</span></summary>
+            <summary><svg class="icono" aria-hidden="true"><use href="/img/iconos.svg#agregar"/></svg> <span id="titulo-formulario">Agregar cliente</span></summary>
 
             <form id="form-cliente">
                 <label for="nombre">Nombre</label>
@@ -41,14 +41,14 @@
                 <label for="apellido">Apellido</label>
                 <input id="apellido" required maxlength="80">
 
-                <label for="telefono">Teléfono</label>
+                <label for="telefono">Teléfono (opcional)</label>
                 <input id="telefono" type="tel" maxlength="30">
 
                 <button type="submit" id="guardar">
-                    Guardar cliente
+                    Agregar cliente
                 </button>
 
-                <button type="button" id="cancelar" hidden>
+                <button type="button" id="cancelar" class="secundario" hidden>
                     Cancelar edición
                 </button>
             </form>
