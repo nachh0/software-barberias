@@ -1,0 +1,304 @@
+/* Movimiento de la reserva. Solo lo carga la página del cliente. Usa base.css y
+   reservas.css; lo que necesita medidas está en js/movimiento.js */
+:root {
+    --llegada: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* La marca dorada que va de una opción a otra */
+.opciones {
+    position: relative;
+    isolation: isolate;
+    transition: opacity 0.2s ease-out;
+}
+
+.ficha {
+    position: absolute;
+    min-width: 0;
+    border-radius: var(--radio);
+    background: var(--acento);
+    pointer-events: none;
+}
+
+.de-servicios .ficha {
+    z-index: 1;
+    border: 2px solid var(--acento);
+    background: none;
+}
+
+.de-barberos .ficha {
+    z-index: 1;
+    border-radius: 50%;
+    background: none;
+    box-shadow: 0 0 0 3px var(--hoja), 0 0 0 6px var(--acento);
+}
+
+/* La ficha lleva el color: ni la opción que deja ni la que elige lo funden por
+   su cuenta, o se verían dos marcas */
+.opciones:has(.ficha) .cara,
+.opciones:has(.ficha) .avatar {
+    transition: none;
+}
+
+.opciones .llega input:checked + .cara,
+.opciones .llega input:checked + .cara .numero {
+    transition: color 0.12s ease-out;
+}
+
+/* El fondo dorado es de la cara; el del número tapaba el movimiento */
+.de-dias input:checked + .cara .numero {
+    background: none !important;
+}
+
+.de-dias .llega,
+.de-horas .llega {
+    z-index: 1;
+}
+
+.de-dias .llega input:checked + .cara,
+.de-horas .llega input:checked + .cara {
+    background: transparent !important;
+}
+
+.de-servicios .llega input:checked + .cara {
+    border-color: transparent;
+}
+
+.de-barberos .llega input:checked + .cara .avatar {
+    box-shadow: none;
+}
+
+.de-servicios .icono,
+.de-dias .numero {
+    transition: color 0.18s ease-out;
+}
+
+/* Avisos y errores: bajan desde lo que los causó */
+.hoja .exito,
+.hoja .error {
+    animation: aviso 0.22s var(--llegada);
+}
+
+@keyframes aviso {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+/* Mientras se reserva o se busca */
+.angosto button[type="submit"]:disabled::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border: 3px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+/* Los turnos encontrados: son 3 como mucho por celular */
+.turnos > li {
+    animation: turno 0.3s var(--llegada) backwards;
+}
+
+.turnos > li:nth-child(2) {
+    animation-delay: 0.05s;
+}
+
+.turnos > li:nth-child(n + 3) {
+    animation-delay: 0.1s;
+}
+
+@keyframes turno {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+}
+
+dialog[open] {
+    animation: ventana 0.26s var(--llegada);
+}
+
+dialog[open]::backdrop {
+    animation: aparece 0.2s ease-out;
+}
+
+@keyframes ventana {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.98);
+    }
+}
+
+@keyframes aparece {
+    from {
+        opacity: 0;
+    }
+}
+
+/* El turno quedó: el sello se abre y después se dibuja la tilde. Espera a que la
+   boleta llegue a su lugar */
+.sello {
+    animation: sello 0.45s var(--llegada) 0.16s backwards;
+}
+
+.sello .icono {
+    stroke-dasharray: 24;
+    animation: tilde 0.36s var(--llegada) 0.4s backwards;
+}
+
+@keyframes sello {
+    from {
+        clip-path: circle(0);
+        transform: scale(0.8);
+    }
+
+    to {
+        clip-path: circle(75%);
+        transform: none;
+    }
+}
+
+/* El trazo del ícono va de derecha a izquierda; así se dibuja como a mano */
+@keyframes tilde {
+    from {
+        opacity: 0;
+        stroke-dashoffset: -23;
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* Cambio de paso: el que se va deja el lugar rápido y el nuevo entra del lado al
+   que se avanza. Se puede tocar sin esperar */
+::view-transition {
+    pointer-events: none;
+}
+
+/* El logo y el nombre están en todos los pasos: si la página estaba bajada, se
+   corren a su lugar en vez de verse dos veces */
+.marca {
+    view-transition-name: marca;
+}
+
+.hoja h1 {
+    view-transition-name: titulo;
+}
+
+::view-transition-group(*) {
+    animation-duration: 0.36s;
+    animation-timing-function: var(--llegada);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.2s;
+}
+
+::view-transition-old(paso-sale) {
+    animation: paso-sale 0.12s ease-in both;
+}
+
+::view-transition-new(paso-entra) {
+    animation: paso-entra 0.32s var(--llegada) 0.08s both;
+}
+
+[data-sentido="adelante"] {
+    --lado: 1;
+}
+
+[data-sentido="atras"] {
+    --lado: -1;
+}
+
+@keyframes paso-sale {
+    to {
+        opacity: 0;
+        transform: translateX(calc(var(--lado, 0) * -24px));
+    }
+}
+
+@keyframes paso-entra {
+    from {
+        opacity: 0;
+        transform: translateX(calc(var(--lado, 0) * 32px));
+    }
+}
+
+/* El nombre cambia de ancho entre pasos en la computadora: así no se estira */
+::view-transition-old(titulo),
+::view-transition-new(titulo) {
+    width: auto;
+    height: 100%;
+}
+
+/* Lo que viaja va por delante del paso que entra */
+::view-transition-group(hora),
+::view-transition-group(barbero),
+::view-transition-group(servicio),
+::view-transition-group(boleta) {
+    z-index: 1;
+}
+
+/* La hora pasa de botón a boleta: cambia de forma sin deformar los números */
+::view-transition-old(hora),
+::view-transition-new(hora) {
+    animation-duration: 0.16s;
+    animation-timing-function: linear;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* Con menos movimiento nada se desplaza: lo que cambia se funde o cambia de
+   color. base.css apaga todo, así que acá se vuelve a encender lo que informa */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --lado: 0 !important;
+    }
+
+    /* Sin nombre se funden con el resto de la página */
+    .marca,
+    .hoja h1 {
+        view-transition-name: none;
+    }
+
+    ::view-transition-group(*) {
+        animation-name: none;
+    }
+
+    .hoja .cara,
+    .hoja .opciones {
+        transition: opacity 0.15s linear, background-color 0.15s linear,
+            border-color 0.15s linear, color 0.15s linear !important;
+    }
+
+    .hoja .exito,
+    .hoja .error,
+    .hoja .turnos > li,
+    .hoja .sello,
+    dialog[open] {
+        animation: aparece 0.2s linear !important;
+    }
+
+    .hoja .sello .icono {
+        stroke-dasharray: none;
+    }
+
+    /* El botón ya dice «Reservando…» */
+    .angosto button[type="submit"]:disabled::before {
+        display: none;
+    }
+}

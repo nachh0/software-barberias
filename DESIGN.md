@@ -29,3 +29,14 @@ Oscuro, cálido y para tocar con el dedo. Se elige mirando: dibujos, iniciales, 
 - En cada turno hay una sola acción principal; las demás van en «Más». Lo atendido se pliega.
 - En el celular las secciones van abajo; desde 1000px, al costado.
 - No inventar puntajes, reseñas ni fotos.
+
+## Movimiento
+
+Solo en la reserva del cliente (`public/css/movimiento.css` y `public/js/movimiento.js`); el panel, el ingreso y el registro no cargan esos archivos.
+
+- Una sola idea: el dorado viaja con lo que se elige. La marca se desliza de una opción a otra, lo elegido vuela hasta la boleta, y la boleta sigue hasta «¡Tu turno está reservado!», donde se dibuja la tilde. No sumar otros momentos que compitan con ese.
+- Adelante entra desde la derecha y atrás desde la izquierda. Lo mismo los horarios al pasar a un día posterior o anterior.
+- Respuesta a un toque: hasta 280 ms. Cambio de paso: unos 400 ms. La salida es más corta que la entrada. Sin rebotes, ni animaciones al bajar la página, ni al abrirla.
+- Nunca hay que esperar a que termine: se puede tocar mientras se mueve, y si se elige otra cosa la marca sigue desde donde está.
+- Con «reducir movimiento» nada se desplaza: queda el fundido y el cambio de color.
+- Los pasos cambian con `transicionar`, que usa View Transitions. En un navegador sin eso, cambian de una vez.

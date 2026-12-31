@@ -1,4 +1,4 @@
-// Usa selector.js y comun.js
+// Usa selector.js, comun.js y movimiento.js
 const el = (id) => document.getElementById(id);
 
 const formulario = el("formReserva");
@@ -60,8 +60,21 @@ function enviar(accion, datos) {
 
 // Paso 1: barbero, servicio, día y horario
 
+// Dibuja las opciones de una zona. Al elegir otra, la marca se desliza
+function dibujarOpciones(zona, nombre, lista, elegida, alElegir) {
+    const esperaba = zona.querySelector(".espera");
+
+    mostrarOpciones(zona, nombre, lista, elegida, (valor) => {
+        deslizarMarca(zona, elegida, valor);
+        elegida = valor;
+        alElegir(valor);
+    });
+
+    if (esperaba) aparecer(zona);
+}
+
 function mostrarBarberos() {
-    mostrarOpciones(el("barberos"), "barbero", barberos.map((b) => ({
+    dibujarOpciones(el("barberos"), "barbero", barberos.map((b) => ({
         valor: b.id,
         cara: [avatar(`${b.nombre} ${b.apellido}`), b.nombre],
         etiqueta: `${b.nombre} ${b.apellido}`.trim()
@@ -86,7 +99,7 @@ function mostrarServicios() {
             ofrece[0];
     }
 
-    mostrarOpciones(el("servicios"), "servicio", ofrece.map((s) => ({
+    dibujarOpciones(el("servicios"), "servicio", ofrece.map((s) => ({
         valor: s.id,
         cara: [
             iconoServicio(s.nombre), s.nombre,
@@ -144,7 +157,7 @@ function mostrarDias() {
 
     el("mes").textContent = mesesDe(calendario.map((dia) => dia.fecha));
 
-    mostrarOpciones(el("dias"), "dia", calendario.map((dia) => {
+    dibujarOpciones(el("dias"), "dia", calendario.map((dia) => {
         const estado = tieneLugar(dia) ? ""
             : dia.horarios.length ? ", completo" : ", sin atención";
         return {
@@ -154,8 +167,10 @@ function mostrarDias() {
             bloqueada: !tieneLugar(dia)
         };
     }), turno.fecha, (fecha) => {
+        const lado = fecha > turno.fecha ? 1 : -1;
         turno.fecha = fecha;
         mostrarHorarios();
+        aparecer(el("horarios"), lado);
         guardarElegido();
     });
 
@@ -170,7 +185,7 @@ function mostrarHorarios() {
         turno.hora = "";
     }
 
-    mostrarOpciones(el("horarios"), "horario", horarios.map((h) => ({
+    dibujarOpciones(el("horarios"), "horario", horarios.map((h) => ({
         valor: h.hora,
         cara: [h.hora],
         etiqueta: h.libre ? h.hora : `${h.hora}, ocupado`,
@@ -206,7 +221,7 @@ formulario.addEventListener("submit", (evento) => {
         const zona = el("horarios").closest("fieldset");
 
         el("faltaHorario").hidden = !libre;
-        zona.scrollIntoView({ block: "start" });
+        desplazarHasta(zona, "start");
         libre?.focus({ preventScroll: true });
         return;
     }
@@ -310,12 +325,20 @@ const mensajeCancelar = el("mensajeCancelar");
 const mostrarMensajeCancelar = (texto, tipo) =>
     avisar(mensajeCancelar, texto, tipo);
 
+// Lo que se corre de lugar al cancelar uno
+const turnosALaVista = () => ({
+    busqueda: formCancelar,
+    ...Object.fromEntries([...misTurnos.children]
+        .map((fila) => [`turno-${fila.dataset.turno}`, fila]))
+});
+
 function mostrarTurno(reservado, telefono) {
     const cuando = `${partesDia(reservado.fecha).largo} a las ${reservado.hora}`;
     const fila = nodo("li", "boleta");
     const cancelar = nodo("button", "eliminar", icono("cancelar"),
         "Cancelar este turno");
 
+    fila.dataset.turno = reservado.id;
     mostrarBoleta(fila, reservado);
     fila.append(reservado.estado === "confirmado"
         ? nodo("span", "estado confirmado", icono("confirmar"), "Confirmado")
@@ -333,8 +356,13 @@ function mostrarTurno(reservado, telefono) {
 
         try {
             await enviar("/cancelar", { telefono, turno_id: reservado.id });
-            fila.remove();
-            mostrarMensajeCancelar(`Cancelaste tu turno del ${cuando}.`, "exito");
+            // Los que quedan suben a ocupar el lugar del cancelado
+            await transicionar(() => {
+                fila.remove();
+                mostrarMensajeCancelar(
+                    `Cancelaste tu turno del ${cuando}.`, "exito"
+                );
+            }, { antes: turnosALaVista(), despues: turnosALaVista });
         } catch (error) {
             mostrarMensajeCancelar(error.message, "error");
         }
@@ -387,6 +415,8 @@ const TITULOS = {
     cancelar: "Cancelar turno"
 };
 
+let vistaActual = "";
+
 function mostrarVista() {
     let vista = location.hash.slice(1);
 
@@ -399,6 +429,8 @@ function mostrarVista() {
     if (!vista && location.hash) {
         history.replaceState(null, "", location.pathname);
     }
+
+    vistaActual = vista;
 
     const hayTurnos = cargando || barberos.length > 0;
     formulario.hidden = vista !== "" || !hayTurnos;
@@ -428,6 +460,42 @@ function mostrarVista() {
     }
 }
 
+const PASOS = {
+    "": formulario, datos: formDatos, listo: el("vistaListo"),
+    cancelar: el("vistaCancelar")
+};
+
+// Lo elegido viaja hasta la boleta, y la boleta hasta la pantalla final. `de` y
+// `a` son los pasos; devuelve lo que lleva nombre en `vista`, uno de los dos
+function queViaja(vista, de, a) {
+    if (pideMenosMovimiento.matches) return {};
+
+    const paso = PASOS[vista];
+    const pasos = [de, a].sort().join();
+
+    if (pasos === ",datos") {
+        return vista === "" ? {
+            hora: paso.querySelector("[name=horario]:checked + .cara"),
+            barbero: paso.querySelector("[name=barbero]:checked + .cara .avatar"),
+            servicio: paso.querySelector("[name=servicio]:checked + .cara .icono")
+        } : {
+            hora: paso.querySelector(".hora"),
+            barbero: paso.querySelector(".avatar"),
+            servicio: paso.querySelector(".renglon > .icono")
+        };
+    }
+
+    return pasos === "datos,listo" ? { boleta: paso.querySelector(".boleta") } : {};
+}
+
+let cambioDePaso = Promise.resolve();
+let yaSeMovio = false;
+
+// Deslizar para volver ya trae su propio movimiento en algunos celulares
+window.addEventListener("popstate", (evento) => {
+    yaSeMovio = evento.hasUAVisualTransition;
+});
+
 async function irA(vista) {
     if (location.hash.slice(1) === vista) return;
 
@@ -435,11 +503,12 @@ async function irA(vista) {
         window.addEventListener("hashchange", listo, { once: true }));
     location.replace(`#${vista}`);
     await cambio;
+    await cambioDePaso;
 }
 
 el("volver").addEventListener("click", () => { location.hash = ""; });
 
-window.addEventListener("hashchange", () => {
+function cambiarDePaso() {
     const volvioAElegir = ["", "#"].includes(location.hash);
 
     mostrarVista();
@@ -452,6 +521,25 @@ window.addEventListener("hashchange", () => {
 
     // Después de reservar o cancelar cambian los horarios libres
     if (volvioAElegir && turno.barbero && !turno.hora) cargarCalendario();
+}
+
+window.addEventListener("hashchange", () => {
+    const de = vistaActual;
+
+    if (yaSeMovio) {
+        cambiarDePaso();
+        return;
+    }
+
+    cambioDePaso = transicionar(cambiarDePaso, {
+        sentido: ["", "#"].includes(location.hash) ? "atras" : "adelante",
+        antes: {
+            "paso-sale": PASOS[de], ...queViaja(de, de, location.hash.slice(1))
+        },
+        despues: () => ({
+            "paso-entra": PASOS[vistaActual], ...queViaja(vistaActual, de, vistaActual)
+        })
+    });
 });
 
 async function iniciar() {
