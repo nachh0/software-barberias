@@ -719,6 +719,26 @@ table .eliminar:hover {
     outline-offset: 6px;
 }
 
+/* Plantillas de horario: los días van en botones y se pueden marcar varios */
+.de-semana {
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+}
+
+.de-semana .cara,
+#opciones-dias .cara {
+    font-weight: 650;
+}
+
+.de-semana input:checked + .cara,
+#opciones-dias input:checked + .cara {
+    background: var(--acento);
+    color: var(--sobre-acento);
+}
+
+#mensaje-plantilla:not(:empty) {
+    margin-top: 16px;
+}
+
 .cierres {
     margin: 0;
     padding: 0;

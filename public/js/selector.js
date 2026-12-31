@@ -160,7 +160,7 @@ const DIBUJOS_BOTON = {
     Confirmar: "confirmar", "Cancelar turno": "cancelar", Completar: "completado",
     Deshacer: "deshacer", Editar: "editar", Eliminar: "eliminar",
     Quitar: "eliminar", Activar: "activar", Desactivar: "activar",
-    "Agregar otro horario": "agregar", "Volver a abrir": "deshacer",
+    "Agregar otro horario": "agregar", Aplicar: "confirmar", "Volver a abrir": "deshacer",
     "Enviar confirmación": "mensaje", "Enviar recordatorio": "campana",
     "Avisar al cliente": "mensaje"
 };

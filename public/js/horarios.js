@@ -13,17 +13,55 @@ let semana = {}; // día -> [[inicio, fin], ...]; vacío si no atiende
 let elegido = '';
 let hayCambios = false;
 
-function campoHora(dia, intervalo, posicion, descripcion) {
+function campoHora(titulo, intervalo, posicion, descripcion, alEscribir) {
     const campo = document.createElement('input');
     campo.type = 'time';
     campo.required = true;
     campo.value = intervalo[posicion];
-    campo.setAttribute('aria-label', `${dia}, ${descripcion}`);
+    campo.setAttribute('aria-label', `${titulo}, ${descripcion}`);
     campo.addEventListener('input', () => {
         intervalo[posicion] = campo.value;
-        hayCambios = true;
+        alEscribir?.();
     });
     return campo;
+}
+
+// Un renglón por intervalo, con Quitar y Agregar. `titulo` es de quién son, para
+// un lector de pantalla. También lo usan las plantillas
+function crearIntervalos(titulo, intervalos, cambiar, alEscribir) {
+    const detalle = nodo('div', 'intervalos');
+
+    intervalos.forEach((intervalo, i) => {
+        const fila = nodo('div', 'intervalo',
+            campoHora(titulo, intervalo, 0, 'desde', alEscribir),
+            nodo('span', '', 'a'),
+            campoHora(titulo, intervalo, 1, 'hasta', alEscribir));
+
+        if (intervalos.length > 1) {
+            fila.append(crearBoton('Quitar',
+                `Quitar el horario ${i + 1}, ${titulo.toLowerCase()}`,
+                () => cambiar(intervalos.filter((_, j) => j !== i)),
+                'eliminar'));
+        }
+
+        detalle.append(fila);
+    });
+
+    detalle.append(crearBoton('Agregar otro horario',
+        `Agregar otro horario, ${titulo.toLowerCase()}`,
+        () => cambiar([...intervalos, ['', '']]), 'secundario'));
+    return detalle;
+}
+
+function errorDeIntervalos(intervalos) {
+    const orden = [...intervalos].sort(([a], [b]) => a.localeCompare(b));
+
+    if (orden.some(([desde, hasta]) => desde >= hasta)) {
+        return 'el horario tiene que terminar después de empezar.';
+    }
+
+    return orden.some(([desde], i) => i && desde < orden[i - 1][1])
+        ? 'los horarios se superponen.' : '';
 }
 
 function cambiar(numero, intervalos) {
@@ -61,36 +99,11 @@ function crearDia([numero, nombre]) {
     });
     opcion.append(casilla, nombre);
 
-    const detalle = document.createElement('div');
-    detalle.className = 'intervalos';
-
-    if (intervalos.length === 0) detalle.textContent = 'No atiende';
-
-    intervalos.forEach((intervalo, i) => {
-        const fila = document.createElement('div');
-        fila.className = 'intervalo';
-        fila.append(
-            campoHora(nombre, intervalo, 0, 'desde'), nodo('span', '', 'a'),
-            campoHora(nombre, intervalo, 1, 'hasta')
-        );
-
-        if (intervalos.length > 1) {
-            fila.append(crearBoton('Quitar',
-                `Quitar el horario ${i + 1} del ${nombre.toLowerCase()}`,
-                () => cambiar(numero, intervalos.filter((_, j) => j !== i)),
-                'eliminar'));
-        }
-
-        detalle.append(fila);
-    });
-
-    if (intervalos.length > 0) {
-        detalle.append(crearBoton('Agregar otro horario',
-            `Agregar otro horario el ${nombre.toLowerCase()}`,
-            () => cambiar(numero, [...intervalos, ['', '']]), 'secundario'));
-    }
-
-    dia.append(opcion, detalle);
+    dia.append(opcion, intervalos.length === 0
+        ? nodo('div', 'intervalos', 'No atiende')
+        : crearIntervalos(nombre, intervalos,
+            (nuevos) => cambiar(numero, nuevos),
+            () => { hayCambios = true; }));
     return dia;
 }
 
@@ -112,18 +125,19 @@ function mostrarBarbero() {
     mostrarSemana();
 }
 
+const puedeDescartar = async () => !hayCambios || confirmar(
+    '¿Descartar los cambios?',
+    'Cambiaste horarios de este barbero y no los guardaste.',
+    'Sí, descartar', 'No, seguir editando', { dibujo: 'eliminar' }
+);
+
 selector.addEventListener('change', async () => {
     const pedido = selector.value;
 
-    if (hayCambios) {
-        // Mientras se pregunta, el nombre y los horarios son del mismo barbero
-        selector.value = elegido;
-        if (!await confirmar('¿Descartar los cambios?',
-            'Cambiaste horarios de este barbero y no los guardaste.',
-            'Sí, descartar', 'No, seguir editando',
-            { dibujo: 'eliminar' })) return;
-        selector.value = pedido;
-    }
+    // Mientras se pregunta, el nombre y los horarios son del mismo barbero
+    selector.value = elegido;
+    if (!await puedeDescartar()) return;
+    selector.value = pedido;
 
     avisar(mensaje, '');
     mostrarBarbero();
@@ -132,12 +146,10 @@ selector.addEventListener('change', async () => {
 // Dice qué día está mal, lo marca y lo lleva a la vista
 function diaConError() {
     for (const [numero, nombre] of DIAS) {
-        const orden = [...semana[numero]].sort(([a], [b]) => a.localeCompare(b));
-        const alReves = orden.some(([desde, hasta]) => desde >= hasta);
-        const pisados = orden.some(([desde], i) => i && desde < orden[i - 1][1]);
+        const error = errorDeIntervalos(semana[numero]);
         const fila = document.querySelector(`[data-dia="${numero}"]`);
 
-        if (!alReves && !pisados) {
+        if (!error) {
             fila.classList.remove('con-error');
             continue;
         }
@@ -145,9 +157,7 @@ function diaConError() {
         fila.classList.add('con-error');
         fila.scrollIntoView({ block: 'center' });
         fila.querySelector('input[type="time"]').focus({ preventScroll: true });
-        return `${nombre}: ` + (alReves
-            ? 'el horario tiene que terminar después de empezar.'
-            : 'los horarios se superponen.');
+        return `${nombre}: ${error}`;
     }
 }
 
